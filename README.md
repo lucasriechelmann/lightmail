@@ -7,7 +7,8 @@ A fast, lightweight, deeply customizable native **Windows 11** email client buil
 - **Native Windows 11 Craft & Custom Chrome**: Replaces the native Windows header with a customizable title bar (`Windows11`, `MinimalDots`, `TrafficLights`, `OutlineSquare` controls, left or right placement, adjustable height, integrated `Ctrl+K` search) while preserving native **Windows 11 Snap Layouts** (`WM_NCHITTEST` `HTMAXBUTTON`).
 - **Live Appearance Studio & Shareable Themes**: Customize Mica/MicaAlt/Acrylic backdrops, color tokens, typography, density, corner radius, and pane layout live with zero restart. Export/import safe JSON packages (`.lmtheme.json`), copy/paste compressed `LMTHEME1:` share codes, or drag-and-drop theme files onto the window.
 - **Local-First SQLite WAL + FTS5 Search**: Instant offline full-text search with filter operators (`from:`, `has:attachment`, `is:unread`, `is:flagged`).
-- **MailKit IMAP/SMTP + Windows DPAPI Security**: Credentials and tokens are encrypted per Windows user via DPAPI (`ProtectedData`).
+- **MailKit IMAP/SMTP + OAuth2 PKCE + Windows DPAPI Security**: Standard IMAP/SMTP and modern browser OAuth2 PKCE (`XOAUTH2` with automatic token refresh for Gmail & Microsoft 365); credentials and tokens are encrypted per Windows user via DPAPI (`ProtectedData`).
+- **Real-Time `IMAP IDLE` Push, System Tray & Memory Reclaim**: Keeps lightweight idle push sockets alive with automatic sleep/wake reconnect, displays Windows 11 notifications on new mail, and unloads idle WebView2 instances when minimized to tray.
 - **Hybrid Reading Pane & Privacy Shield**: Native WPF `FlowDocument` renders plain/simple mail with **0 MB Chromium overhead**; a single lazy-initialized sandboxed `WebView2` (JS disabled, strict CSP, `1×1` tracking pixel removal) renders complex HTML newsletters on demand.
 
 ## Getting Started

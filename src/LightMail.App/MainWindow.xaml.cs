@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -7,6 +8,7 @@ using System.Windows.Shell;
 using CommunityToolkit.Mvvm.Messaging;
 using LightMail.App.Services;
 using LightMail.App.ViewModels;
+using LightMail.Core.Contracts;
 using LightMail.Core.Models;
 using LightMail.Core.Theming;
 using Wpf.Ui.Controls;
@@ -20,19 +22,35 @@ public partial class MainWindow : FluentWindow, IRecipient<ThemeAppliedMessage>
 
     private readonly MainWindowViewModel _viewModel;
     private readonly ThemeRuntimeEngine _themeEngine;
+    private readonly TrayNotificationService _trayService;
+    private readonly IImapIdleService _idleService;
     private HwndSource? _hwndSource;
 
-    public MainWindow(MainWindowViewModel viewModel, ThemeRuntimeEngine themeEngine)
+    public MainWindow(
+        MainWindowViewModel viewModel,
+        ThemeRuntimeEngine themeEngine,
+        TrayNotificationService trayService,
+        IImapIdleService idleService)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _themeEngine = themeEngine;
+        _trayService = trayService;
+        _idleService = idleService;
         DataContext = _viewModel;
 
         WeakReferenceMessenger.Default.Register(this);
 
+        _trayService.AttachWindow(this);
+        _trayService.SyncNowRequested += (_, _) =>
+            Dispatcher.Invoke(() => _viewModel.MailWorkspace.SyncNowCommand.Execute(null));
+        _trayService.ComposeRequested += (_, _) =>
+            Dispatcher.Invoke(() => _viewModel.MailWorkspace.ComposeNewCommand.Execute(null));
+        _idleService.NewMailArrived += OnNewMailArrived;
+
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
+        Closing += OnClosing;
         Closed += OnClosed;
     }
 
@@ -47,12 +65,29 @@ public partial class MainWindow : FluentWindow, IRecipient<ThemeAppliedMessage>
     {
         _themeEngine.AttachWindow(this);
         await _viewModel.InitializeAsync();
+        await _idleService.StartAsync();
+        await _viewModel.Accounts.RefreshAccountsAsync();
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_trayService.HandleWindowClosing())
+        {
+            e.Cancel = true;
+        }
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _idleService.NewMailArrived -= OnNewMailArrived;
         _hwndSource?.RemoveHook(WndProc);
         WeakReferenceMessenger.Default.UnregisterAll(this);
+    }
+
+    private void OnNewMailArrived(object? sender, NewMailArrivedEventArgs args)
+    {
+        _trayService.ShowNewMailToast(args);
+        Dispatcher.Invoke(() => WeakReferenceMessenger.Default.Send(new MailDataChangedMessage()));
     }
 
     public void Receive(ThemeAppliedMessage message)

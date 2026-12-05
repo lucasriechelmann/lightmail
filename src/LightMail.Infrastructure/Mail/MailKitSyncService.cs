@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LightMail.Core.Contracts;
 using LightMail.Core.Models;
 using MailKit;
@@ -16,11 +17,16 @@ public sealed class MailKitSyncService : IMailSyncService
 
     private readonly DomainMailStore _mailStore;
     private readonly ISecretProtector _secretProtector;
+    private readonly IOAuthService _oauthService;
 
-    public MailKitSyncService(DomainMailStore mailStore, ISecretProtector secretProtector)
+    public MailKitSyncService(
+        DomainMailStore mailStore,
+        ISecretProtector secretProtector,
+        IOAuthService oauthService)
     {
         _mailStore = mailStore;
         _secretProtector = secretProtector;
+        _oauthService = oauthService;
     }
 
     public IReadOnlyList<ProviderPreset> GetProviderPresets() => ProviderPresets.All;
@@ -39,7 +45,15 @@ public sealed class MailKitSyncService : IMailSyncService
 
             await imap.ConnectAsync(account.ImapHost.Trim(), account.ImapPort, socketOptions, ct);
             var username = string.IsNullOrWhiteSpace(account.Username) ? account.EmailAddress : account.Username;
-            await imap.AuthenticateAsync(username.Trim(), rawPassword, ct);
+
+            if (account.Provider is MailProviderType.GmailOAuth2 or MailProviderType.Microsoft365OAuth2)
+            {
+                await imap.AuthenticateAsync(new SaslMechanismOAuth2(username.Trim(), rawPassword), ct);
+            }
+            else
+            {
+                await imap.AuthenticateAsync(username.Trim(), rawPassword, ct);
+            }
 
             var personal = imap.GetFolder(imap.PersonalNamespaces[0]);
             var folders = await personal.GetSubfoldersAsync(false, ct);
@@ -78,21 +92,12 @@ public sealed class MailKitSyncService : IMailSyncService
             return 0;
         }
 
-        var password = _secretProtector.Unprotect(account.EncryptedSecret);
         var newlySynced = 0;
-
         progress?.Report(new SyncProgressReport(account.Id, account.EmailAddress, "Connecting to IMAP..."));
 
-        using var imap = new ImapClient { Timeout = 25_000 };
         try
         {
-            var socketOptions = account.ImapUseSsl
-                ? SecureSocketOptions.SslOnConnect
-                : SecureSocketOptions.StartTlsWhenAvailable;
-
-            await imap.ConnectAsync(account.ImapHost.Trim(), account.ImapPort, socketOptions, ct);
-            var username = string.IsNullOrWhiteSpace(account.Username) ? account.EmailAddress : account.Username;
-            await imap.AuthenticateAsync(username.Trim(), password, ct);
+            using var imap = await ConnectImapAsync(account, 25_000, ct);
 
             progress?.Report(new SyncProgressReport(account.Id, account.EmailAddress, "Discovering folders..."));
             var discoveredFolders = await DiscoverAndSaveFoldersAsync(imap, account, ct);
@@ -178,8 +183,6 @@ public sealed class MailKitSyncService : IMailSyncService
         var account = await _mailStore.GetAccountByIdAsync(request.AccountId, ct)
             ?? throw new InvalidOperationException("Selected sending account was not found.");
 
-        var password = _secretProtector.Unprotect(account.EncryptedSecret);
-
         var mime = new MimeMessage();
         mime.From.Add(new MailboxAddress(account.DisplayName, account.EmailAddress));
         foreach (var to in request.To.Where(x => !string.IsNullOrWhiteSpace(x)))
@@ -221,8 +224,7 @@ public sealed class MailKitSyncService : IMailSyncService
             : SecureSocketOptions.StartTlsWhenAvailable;
 
         await smtp.ConnectAsync(account.SmtpHost.Trim(), account.SmtpPort, socketOptions, ct);
-        var username = string.IsNullOrWhiteSpace(account.Username) ? account.EmailAddress : account.Username;
-        await smtp.AuthenticateAsync(username.Trim(), password, ct);
+        await AuthenticateClientAsync(smtp, account, ct);
         await smtp.SendAsync(mime, ct);
         await smtp.DisconnectAsync(true, ct);
     }
@@ -243,7 +245,7 @@ public sealed class MailKitSyncService : IMailSyncService
             return null;
         }
 
-        using var imap = await ConnectImapAsync(account, ct);
+        using var imap = await ConnectImapAsync(account, 20_000, ct);
         var folder = await imap.GetFolderAsync(message.RemoteFolderName, ct);
         await folder.OpenAsync(FolderAccess.ReadOnly, ct);
         var mime = await folder.GetMessageAsync(new UniqueId(message.RemoteUid), ct);
@@ -280,7 +282,7 @@ public sealed class MailKitSyncService : IMailSyncService
 
         try
         {
-            using var imap = await ConnectImapAsync(account, ct);
+            using var imap = await ConnectImapAsync(account, 15_000, ct);
             var folder = await imap.GetFolderAsync(message.RemoteFolderName, ct);
             await folder.OpenAsync(FolderAccess.ReadWrite, ct);
             var uid = new UniqueId(message.RemoteUid);
@@ -328,12 +330,12 @@ public sealed class MailKitSyncService : IMailSyncService
 
         try
         {
-            using var imap = await ConnectImapAsync(account, ct);
+            using var imap = await ConnectImapAsync(account, 15_000, ct);
             var folder = await imap.GetFolderAsync(message.RemoteFolderName, ct);
             await folder.OpenAsync(FolderAccess.ReadWrite, ct);
             var uid = new UniqueId(message.RemoteUid);
 
-            var trash = imap.GetFolder(SpecialFolder.Trash);
+            var trash = SafeGetSpecial(imap, SpecialFolder.Trash);
             if (trash is not null && !string.Equals(trash.FullName, folder.FullName, StringComparison.OrdinalIgnoreCase))
             {
                 await folder.MoveToAsync(uid, trash, ct);
@@ -352,18 +354,41 @@ public sealed class MailKitSyncService : IMailSyncService
         }
     }
 
-    private async Task<ImapClient> ConnectImapAsync(AccountEntity account, CancellationToken ct)
+    internal async Task<ImapClient> ConnectImapAsync(AccountEntity account, int timeoutMs, CancellationToken ct)
     {
-        var password = _secretProtector.Unprotect(account.EncryptedSecret);
-        var imap = new ImapClient { Timeout = 15_000 };
+        var imap = new ImapClient { Timeout = timeoutMs };
         var socketOptions = account.ImapUseSsl
             ? SecureSocketOptions.SslOnConnect
             : SecureSocketOptions.StartTlsWhenAvailable;
 
         await imap.ConnectAsync(account.ImapHost.Trim(), account.ImapPort, socketOptions, ct);
-        var username = string.IsNullOrWhiteSpace(account.Username) ? account.EmailAddress : account.Username;
-        await imap.AuthenticateAsync(username.Trim(), password, ct);
+        await AuthenticateClientAsync(imap, account, ct);
         return imap;
+    }
+
+    private async Task AuthenticateClientAsync(MailService client, AccountEntity account, CancellationToken ct)
+    {
+        var username = (string.IsNullOrWhiteSpace(account.Username) ? account.EmailAddress : account.Username).Trim();
+        var decrypted = _secretProtector.Unprotect(account.EncryptedSecret);
+
+        if (account.Provider is MailProviderType.GmailOAuth2 or MailProviderType.Microsoft365OAuth2)
+        {
+            var tokenBundle = JsonSerializer.Deserialize<OAuthTokenBundle>(decrypted)
+                ?? throw new InvalidOperationException("Stored OAuth2 token payload is invalid.");
+
+            if (tokenBundle.IsExpiredOrExpiringSoon)
+            {
+                tokenBundle = await _oauthService.RefreshTokenAsync(tokenBundle, ct);
+                account.EncryptedSecret = _secretProtector.Protect(JsonSerializer.Serialize(tokenBundle));
+                await _mailStore.UpsertAccountAsync(account, ct);
+            }
+
+            await client.AuthenticateAsync(new SaslMechanismOAuth2(username, tokenBundle.AccessToken), ct);
+        }
+        else
+        {
+            await client.AuthenticateAsync(username, decrypted, ct);
+        }
     }
 
     private async Task<List<DomainMailFolder>> DiscoverAndSaveFoldersAsync(

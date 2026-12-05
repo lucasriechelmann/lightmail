@@ -8,6 +8,7 @@
         <conv:NullToVisibilityConverter x:Key="NullToVis" />
         <conv:IntGreaterThanZeroToVisibilityConverter x:Key="IntPosToVis" />
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True" />
 
         <Style x:Key="SectionHeading" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{DynamicResource LM.Font.UiFamily}" />
@@ -217,8 +218,9 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- Credentials Row -->
-                    <Grid Margin="0,0,0,14">
+                    <!-- Credentials Row (App Password / Standard IMAP) -->
+                    <Grid Margin="0,0,0,14"
+                          Visibility="{Binding IsOAuthProvider, Converter={StaticResource InvBoolToVis}}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="12" />
@@ -237,6 +239,30 @@
                                          BorderThickness="1"
                                          Padding="9,6"
                                          FontSize="13" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- OAuth2 PKCE Desktop Credentials Row -->
+                    <Grid Margin="0,0,0,14"
+                          Visibility="{Binding IsOAuthProvider, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="OAuth2 Desktop Client ID" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding OauthClientId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputField}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2"
+                                    Visibility="{Binding IsMicrosoftOAuth, Converter={StaticResource InvBoolToVis}}">
+                            <TextBlock Text="Client Secret (optional for Google Desktop)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding OauthClientSecret, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputField}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2"
+                                    Visibility="{Binding IsMicrosoftOAuth, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Entra Tenant ID (default: common)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding OauthTenantId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputField}" />
                         </StackPanel>
                     </Grid>
 
@@ -312,7 +338,8 @@
                     </Grid>
 
                     <!-- Action Buttons -->
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal"
+                                Visibility="{Binding IsOAuthProvider, Converter={StaticResource InvBoolToVis}}">
                         <Button Style="{StaticResource LM.Button.Subtle}"
                                 Click="OnTestConnectionClick"
                                 Margin="0,0,10,0">
@@ -326,6 +353,51 @@
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Add20" FontSize="15" Margin="0,0,6,0" />
                                 <TextBlock Text="Add Account &amp; Sync" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal"
+                                Visibility="{Binding IsOAuthProvider, Converter={StaticResource BoolToVis}}">
+                        <Button Style="{StaticResource LM.Button.Accent}"
+                                Command="{Binding SignInWithOAuthCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Globe20" FontSize="15" Margin="0,0,8,0" />
+                                <TextBlock Text="Sign in with Browser (OAuth2 PKCE) &amp; Sync" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Background IMAP IDLE, System Tray & Memory Reclaim Card -->
+            <Border Style="{StaticResource LM.Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock Text="Background Push (IMAP IDLE), System Tray &amp; Memory" Style="{StaticResource SectionHeading}" />
+                    <CheckBox IsChecked="{Binding MinimizeToTrayOnClose}"
+                              Content="Minimize to Windows 11 System Tray when closing window (unloads WebView2 after 2 min to stay &lt; 45 MB RAM)"
+                              Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                              Margin="0,0,0,10" />
+                    <TextBlock FontSize="12"
+                               Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                               Margin="0,0,0,12">
+                        <Run Text="Active real-time IMAP IDLE push connections:" />
+                        <Run Text="{Binding ActiveIdleConnections, Mode=OneWay}" Foreground="{DynamicResource LM.Brush.Accent}" FontWeight="SemiBold" />
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource LM.Button.Subtle}"
+                                Command="{Binding TestNotificationCommand}"
+                                Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Alert20" FontSize="15" Margin="0,0,6,0" />
+                                <TextBlock Text="Test Win11 Notification" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LM.Button.Subtle}"
+                                Command="{Binding ReclaimMemoryNowCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Broom20" FontSize="15" Margin="0,0,6,0" />
+                                <TextBlock Text="Reclaim WebView2 RAM Now" />
                             </StackPanel>
                         </Button>
                     </StackPanel>

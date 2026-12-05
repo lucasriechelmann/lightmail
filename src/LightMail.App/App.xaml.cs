@@ -2,6 +2,7 @@ using System.Windows;
 using LightMail.App.Services;
 using LightMail.App.ViewModels;
 using LightMail.Core.Contracts;
+using LightMail.Infrastructure.Auth;
 using LightMail.Infrastructure.Mail;
 using LightMail.Infrastructure.SampleData;
 using LightMail.Infrastructure.Security;
@@ -28,12 +29,16 @@ public partial class App : Application
         services.AddSingleton<IThemePackageService>(_ => new ThemePackageService());
         services.AddSingleton<ISampleMailService, SampleMailService>();
         services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
+        services.AddSingleton<IOAuthService, OAuthPkceService>();
         services.AddSingleton<IMailStore>(_ => new SqliteMailStore());
-        services.AddSingleton<IMailSyncService, MailKitSyncService>();
+        services.AddSingleton<MailKitSyncService>();
+        services.AddSingleton<IMailSyncService>(sp => sp.GetRequiredService<MailKitSyncService>());
+        services.AddSingleton<IImapIdleService, ImapIdleMonitorService>();
 
         // App Runtime Services
         services.AddSingleton<ThemeRuntimeEngine>();
         services.AddSingleton<IComposeWindowService, ComposeWindowService>();
+        services.AddSingleton<TrayNotificationService>();
 
         // ViewModels
         services.AddTransient<ComposeViewModel>();
@@ -52,5 +57,16 @@ public partial class App : Application
         var mainWindow = Services.GetRequiredService<MainWindow>();
         MainWindow = mainWindow;
         mainWindow.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (Services.GetService<IImapIdleService>() is { } idleService)
+        {
+            _ = idleService.StopAsync();
+        }
+
+        Services.GetService<TrayNotificationService>()?.Dispose();
+        base.OnExit(e);
     }
 }

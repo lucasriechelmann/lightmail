@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
+using LightMail.App.Services;
 using LightMail.Core.Contracts;
 using LightMail.Core.Models;
 
@@ -15,11 +17,17 @@ public sealed partial class AccountsViewModel : ObservableObject
     private readonly IMailStore _mailStore;
     private readonly IMailSyncService _syncService;
     private readonly ISecretProtector _secretProtector;
+    private readonly IOAuthService _oauthService;
+    private readonly IImapIdleService _idleService;
+    private readonly TrayNotificationService _trayService;
 
     public ObservableCollection<AccountEntity> Accounts { get; } = [];
     public IReadOnlyList<ProviderPreset> ProviderPresets { get; }
 
     [ObservableProperty] private ProviderPreset? _selectedPreset;
+    [ObservableProperty] private bool _isOAuthProvider;
+    [ObservableProperty] private bool _isMicrosoftOAuth;
+
     [ObservableProperty] private string _displayName = string.Empty;
     [ObservableProperty] private string _emailAddress = string.Empty;
     [ObservableProperty] private string _username = string.Empty;
@@ -32,6 +40,15 @@ public sealed partial class AccountsViewModel : ObservableObject
     [ObservableProperty] private string _accentHex = "#4CC2FF";
     [ObservableProperty] private string _providerHint = string.Empty;
 
+    // OAuth2 PKCE Desktop credentials
+    [ObservableProperty] private string _oauthClientId = string.Empty;
+    [ObservableProperty] private string _oauthClientSecret = string.Empty;
+    [ObservableProperty] private string _oauthTenantId = "common";
+
+    // Tray & Background Push state
+    [ObservableProperty] private bool _minimizeToTrayOnClose = true;
+    [ObservableProperty] private int _activeIdleConnections;
+
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private bool _statusIsError;
@@ -40,14 +57,25 @@ public sealed partial class AccountsViewModel : ObservableObject
     public AccountsViewModel(
         IMailStore mailStore,
         IMailSyncService syncService,
-        ISecretProtector secretProtector)
+        ISecretProtector secretProtector,
+        IOAuthService oauthService,
+        IImapIdleService idleService,
+        TrayNotificationService trayService)
     {
         _mailStore = mailStore;
         _syncService = syncService;
         _secretProtector = secretProtector;
+        _oauthService = oauthService;
+        _idleService = idleService;
+        _trayService = trayService;
 
         ProviderPresets = _syncService.GetProviderPresets();
         SelectedPreset = ProviderPresets.FirstOrDefault();
+    }
+
+    partial void OnMinimizeToTrayOnCloseChanged(bool value)
+    {
+        _trayService.MinimizeToTrayOnClose = value;
     }
 
     partial void OnSelectedPresetChanged(ProviderPreset? value)
@@ -56,6 +84,9 @@ public sealed partial class AccountsViewModel : ObservableObject
         {
             return;
         }
+
+        IsOAuthProvider = value.ProviderType is MailProviderType.GmailOAuth2 or MailProviderType.Microsoft365OAuth2;
+        IsMicrosoftOAuth = value.ProviderType == MailProviderType.Microsoft365OAuth2;
 
         ImapHost = value.ImapHost;
         ImapPort = value.ImapPort;
@@ -83,11 +114,12 @@ public sealed partial class AccountsViewModel : ObservableObject
         }
 
         CachedMessageCount = await _mailStore.GetTotalMessageCountAsync();
+        ActiveIdleConnections = _idleService.ActiveConnectionCount;
     }
 
     public async Task TestConnectionAsync(string rawPassword)
     {
-        if (!ValidateForm(rawPassword, out var error))
+        if (!ValidateForm(rawPassword, requirePassword: true, out var error))
         {
             SetStatus(error, isError: true);
             return;
@@ -109,7 +141,7 @@ public sealed partial class AccountsViewModel : ObservableObject
 
     public async Task SaveAndSyncAccountAsync(string rawPassword)
     {
-        if (!ValidateForm(rawPassword, out var error))
+        if (!ValidateForm(rawPassword, requirePassword: true, out var error))
         {
             SetStatus(error, isError: true);
             return;
@@ -120,35 +152,87 @@ public sealed partial class AccountsViewModel : ObservableObject
         try
         {
             var encrypted = _secretProtector.Protect(rawPassword);
-            var account = BuildDraftAccount(encrypted);
-            await _mailStore.UpsertAccountAsync(account);
-            await RefreshAccountsAsync();
-
-            var progress = new Progress<SyncProgressReport>(r =>
-                SetStatus($"{r.AccountEmail}: {r.Stage}", isError: !string.IsNullOrEmpty(r.Error)));
-
-            try
-            {
-                var count = await _syncService.SyncAccountAsync(account.Id, progress);
-                SetStatus($"Account saved & synced! Downloaded {count} messages into SQLite FTS5.", isError: false);
-            }
-            catch (Exception ex)
-            {
-                SetStatus($"Account saved locally, but initial sync failed: {ex.Message}", isError: true);
-            }
-
-            await RefreshAccountsAsync();
-            WeakReferenceMessenger.Default.Send(new MailDataChangedMessage());
-
-            // Clear fields for next account
-            DisplayName = string.Empty;
-            EmailAddress = string.Empty;
-            Username = string.Empty;
+            await PersistAndInitialSyncAsync(encrypted);
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task SignInWithOAuthAsync()
+    {
+        if (IsBusy || SelectedPreset is null)
+        {
+            return;
+        }
+
+        if (!ValidateForm(rawPassword: string.Empty, requirePassword: false, out var error))
+        {
+            SetStatus(error, isError: true);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(OauthClientId))
+        {
+            SetStatus("Enter your Desktop OAuth2 Client ID (from Google Cloud Console or Microsoft Entra ID).", isError: true);
+            return;
+        }
+
+        IsBusy = true;
+        SetStatus("Opening your browser for OAuth2 PKCE sign-in...", isError: false);
+        try
+        {
+            var req = new OAuthSignInRequest(
+                Provider: SelectedPreset.ProviderType,
+                ClientId: OauthClientId.Trim(),
+                ClientSecret: string.IsNullOrWhiteSpace(OauthClientSecret) ? null : OauthClientSecret.Trim(),
+                TenantId: string.IsNullOrWhiteSpace(OauthTenantId) ? "common" : OauthTenantId.Trim(),
+                LoginHintEmail: EmailAddress.Trim());
+
+            var result = await _oauthService.SignInInteractiveAsync(req);
+            if (!result.Success || result.TokenBundle is null)
+            {
+                SetStatus(result.Message, isError: true);
+                return;
+            }
+
+            var encryptedJson = _secretProtector.Protect(JsonSerializer.Serialize(result.TokenBundle));
+            await PersistAndInitialSyncAsync(encryptedJson);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task PersistAndInitialSyncAsync(string encryptedSecret)
+    {
+        var account = BuildDraftAccount(encryptedSecret);
+        await _mailStore.UpsertAccountAsync(account);
+        await RefreshAccountsAsync();
+
+        var progress = new Progress<SyncProgressReport>(r =>
+            SetStatus($"{r.AccountEmail}: {r.Stage}", isError: !string.IsNullOrEmpty(r.Error)));
+
+        try
+        {
+            var count = await _syncService.SyncAccountAsync(account.Id, progress);
+            SetStatus($"Account saved & synced! Downloaded {count} messages into SQLite FTS5.", isError: false);
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Account saved locally, but initial sync failed: {ex.Message}", isError: true);
+        }
+
+        await _idleService.RestartAsync();
+        await RefreshAccountsAsync();
+        WeakReferenceMessenger.Default.Send(new MailDataChangedMessage());
+
+        DisplayName = string.Empty;
+        EmailAddress = string.Empty;
+        Username = string.Empty;
     }
 
     [RelayCommand]
@@ -224,9 +308,24 @@ public sealed partial class AccountsViewModel : ObservableObject
         }
 
         await _mailStore.DeleteAccountAsync(account.Id);
+        await _idleService.RestartAsync();
         await RefreshAccountsAsync();
         WeakReferenceMessenger.Default.Send(new MailDataChangedMessage());
         SetStatus($"Removed account {account.EmailAddress} and its cached local messages.", isError: false);
+    }
+
+    [RelayCommand]
+    private void TestNotification()
+    {
+        _trayService.ShowInfoToast("LightMail Notifications Ready", "Background IMAP IDLE push will notify you here when new mail arrives.");
+        SetStatus("Sent a test Windows 11 notification to Action Center.", isError: false);
+    }
+
+    [RelayCommand]
+    private void ReclaimMemoryNow()
+    {
+        _trayService.ReclaimIdleMemoryNow();
+        SetStatus("Unloaded idle WebView2 instance and reclaimed memory.", isError: false);
     }
 
     private AccountEntity BuildDraftAccount(string encryptedSecret)
@@ -250,7 +349,7 @@ public sealed partial class AccountsViewModel : ObservableObject
         };
     }
 
-    private bool ValidateForm(string rawPassword, out string error)
+    private bool ValidateForm(string rawPassword, bool requirePassword, out string error)
     {
         if (string.IsNullOrWhiteSpace(EmailAddress) || !EmailAddress.Contains('@'))
         {
@@ -270,7 +369,7 @@ public sealed partial class AccountsViewModel : ObservableObject
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(rawPassword))
+        if (requirePassword && string.IsNullOrWhiteSpace(rawPassword))
         {
             error = "Please enter your password or app password.";
             return false;

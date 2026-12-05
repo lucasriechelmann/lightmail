@@ -7,22 +7,31 @@ public static class ProviderPresets
     public static IReadOnlyList<ProviderPreset> All { get; } =
     [
         new(
+            "gmail-oauth",
+            "Gmail (OAuth2 Browser Sign-In)",
+            MailProviderType.GmailOAuth2,
+            "imap.gmail.com", 993, true,
+            "smtp.gmail.com", 465, true,
+            "#34D399",
+            "Signs in via your default browser using OAuth2 PKCE (XOAUTH2). Provide your Google Desktop OAuth Client ID."),
+
+        new(
+            "outlook-oauth",
+            "Outlook.com / Microsoft 365 (OAuth2 Browser Sign-In)",
+            MailProviderType.Microsoft365OAuth2,
+            "outlook.office365.com", 993, true,
+            "smtp.office365.com", 587, false,
+            "#4CC2FF",
+            "Signs in via Microsoft Entra ID using OAuth2 PKCE (XOAUTH2). Provide your Entra Desktop/Public Client ID."),
+
+        new(
             "gmail",
             "Gmail (IMAP + App Password)",
             MailProviderType.ImapSmtp,
             "imap.gmail.com", 993, true,
             "smtp.gmail.com", 465, true,
             "#34D399",
-            "Use a Google App Password (myaccount.google.com/apppasswords). OAuth2 browser sign-in arrives in Phase 3."),
-
-        new(
-            "outlook",
-            "Outlook.com / Microsoft 365",
-            MailProviderType.ImapSmtp,
-            "outlook.office365.com", 993, true,
-            "smtp.office365.com", 587, false,
-            "#4CC2FF",
-            "Uses STARTTLS on SMTP port 587. Modern OAuth2 PKCE login arrives in Phase 3."),
+            "Use a Google App Password (myaccount.google.com/apppasswords). Works immediately with zero OAuth setup."),
 
         new(
             "fastmail",

@@ -15,7 +15,10 @@ using Microsoft.Web.WebView2.Wpf;
 
 namespace LightMail.App.Controls;
 
-public partial class HybridEmailViewer : UserControl, IRecipient<ThemeAppliedMessage>
+public partial class HybridEmailViewer :
+    UserControl,
+    IRecipient<ThemeAppliedMessage>,
+    IRecipient<ReclaimWebViewMemoryMessage>
 {
     public static readonly DependencyProperty MessageProperty =
         DependencyProperty.Register(
@@ -81,7 +84,8 @@ public partial class HybridEmailViewer : UserControl, IRecipient<ThemeAppliedMes
     public HybridEmailViewer()
     {
         InitializeComponent();
-        WeakReferenceMessenger.Default.Register(this);
+        WeakReferenceMessenger.Default.Register<ThemeAppliedMessage>(this);
+        WeakReferenceMessenger.Default.Register<ReclaimWebViewMemoryMessage>(this);
         Unloaded += (_, _) => WeakReferenceMessenger.Default.UnregisterAll(this);
     }
 
@@ -89,6 +93,11 @@ public partial class HybridEmailViewer : UserControl, IRecipient<ThemeAppliedMes
     {
         _currentTheme = message.Value;
         _ = RenderCurrentMessageAsync();
+    }
+
+    public void Receive(ReclaimWebViewMemoryMessage message)
+    {
+        Dispatcher.Invoke(UnloadWebViewForMemoryReclaim);
     }
 
     public void UnloadWebViewForMemoryReclaim()

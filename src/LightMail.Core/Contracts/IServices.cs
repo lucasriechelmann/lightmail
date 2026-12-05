@@ -75,3 +75,18 @@ public interface IMailSyncService
     Task SetMessageFlagsAsync(MailMessageItem message, bool isUnread, bool isFlagged, CancellationToken ct = default);
     Task DeleteMessageAsync(MailMessageItem message, CancellationToken ct = default);
 }
+
+public interface IOAuthService
+{
+    Task<OAuthSignInResult> SignInInteractiveAsync(OAuthSignInRequest request, CancellationToken ct = default);
+    Task<OAuthTokenBundle> RefreshTokenAsync(OAuthTokenBundle current, CancellationToken ct = default);
+}
+
+public interface IImapIdleService : IAsyncDisposable
+{
+    event EventHandler<NewMailArrivedEventArgs>? NewMailArrived;
+    int ActiveConnectionCount { get; }
+    Task StartAsync(CancellationToken ct = default);
+    Task StopAsync();
+    Task RestartAsync(CancellationToken ct = default);
+}
