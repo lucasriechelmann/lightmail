@@ -139,6 +139,20 @@ public sealed class TrayNotificationService : IDisposable
 
     private static Icon CreateAppTrayIcon()
     {
+        try
+        {
+            var res = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/lightmail.ico", UriKind.Absolute));
+            if (res?.Stream is not null)
+            {
+                using var stream = res.Stream;
+                return new Icon(stream, new System.Drawing.Size(32, 32));
+            }
+        }
+        catch
+        {
+            // Fall back to procedural icon if resource cannot be loaded.
+        }
+
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {

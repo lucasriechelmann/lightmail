@@ -27,17 +27,12 @@
                             Orientation="Horizontal"
                             VerticalAlignment="Center"
                             Margin="14,0,10,0">
-                    <Border x:Name="AppIconBadge"
-                            Width="20" Height="20"
-                            CornerRadius="{DynamicResource LM.Radius.Small}"
-                            Background="{DynamicResource LM.Brush.Accent}"
-                            Margin="0,0,9,0">
-                        <ui:SymbolIcon Symbol="Mail20"
-                                       FontSize="12"
-                                       Foreground="#0A0D12"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                    </Border>
+                    <Image x:Name="AppIconBadge"
+                           Source="pack://application:,,,/Assets/lightmail.png"
+                           Width="22" Height="22"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0" />
                     <TextBlock x:Name="AppTitleText"
                                Text="LightMail"
                                FontFamily="{DynamicResource LM.Font.UiFamily}"
