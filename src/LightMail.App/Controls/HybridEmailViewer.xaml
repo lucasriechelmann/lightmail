@@ -1,0 +1,17 @@
+<UserControl x:Class="LightMail.App.Controls.HybridEmailViewer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <!-- Native WPF FlowDocument Reader (0 MB Chromium overhead) -->
+        <FlowDocumentScrollViewer x:Name="NativeReader"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  IsToolBarVisible="False"
+                                  Background="Transparent"
+                                  Padding="{DynamicResource LM.Density.PanePadding}" />
+
+        <!-- Lazy Single-Instance Sandboxed WebView2 Container (instantiated only when needed) -->
+        <ContentControl x:Name="WebViewHost"
+                        Visibility="Collapsed" />
+    </Grid>
+</UserControl>

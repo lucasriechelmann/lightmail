@@ -1,0 +1,247 @@
+<ui:FluentWindow x:Class="LightMail.App.Views.ComposeWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:conv="clr-namespace:LightMail.App.Converters"
+                 Title="{Binding WindowTitle}"
+                 Width="780"
+                 Height="620"
+                 MinWidth="560"
+                 MinHeight="440"
+                 WindowStartupLocation="CenterOwner"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Round"
+                 PreviewKeyDown="OnPreviewKeyDown"
+                 Background="{DynamicResource LM.Brush.WindowBackground}">
+    <ui:FluentWindow.Resources>
+        <conv:NullToVisibilityConverter x:Key="NullToVis" />
+        <conv:IntGreaterThanZeroToVisibilityConverter x:Key="IntPosToVis" />
+    </ui:FluentWindow.Resources>
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="38"
+                      ResizeBorderThickness="6"
+                      CornerRadius="0"
+                      GlassFrameThickness="-1"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="38" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom Slim Compose Title Bar -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource LM.Brush.TitleBarBackground}"
+                BorderBrush="{DynamicResource LM.Brush.Border}"
+                BorderThickness="0,0,0,1">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <ui:SymbolIcon Symbol="MailEdit20" FontSize="15" Foreground="{DynamicResource LM.Brush.Accent}" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding WindowTitle}"
+                               FontFamily="{DynamicResource LM.Font.UiFamily}"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                               TextTrimming="CharacterEllipsis"
+                               MaxWidth="520" />
+                </StackPanel>
+                <Button HorizontalAlignment="Right"
+                        Style="{StaticResource LM.CaptionButton.Close}"
+                        Height="38"
+                        Click="OnCloseClick"
+                        ToolTip="Close">
+                    <TextBlock Text="&#xE8BB;"
+                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               FontSize="10" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Recipient & Subject Fields -->
+        <Border Grid.Row="1"
+                Margin="12,10,12,0"
+                Style="{StaticResource LM.Card}"
+                Padding="12,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="68" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="From" VerticalAlignment="Center" Foreground="{DynamicResource LM.Brush.TextSecondary}" FontSize="12" Margin="0,4" />
+                <ComboBox Grid.Row="0" Grid.Column="1"
+                          ItemsSource="{Binding Accounts}"
+                          SelectedItem="{Binding SelectedAccount}"
+                          DisplayMemberPath="EmailAddress"
+                          Margin="0,2,0,4" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="To" VerticalAlignment="Center" Foreground="{DynamicResource LM.Brush.TextSecondary}" FontSize="12" Margin="0,4" />
+                <TextBox Grid.Row="1" Grid.Column="1"
+                         Text="{Binding ToText, UpdateSourceTrigger=PropertyChanged}"
+                         Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LM.Brush.Border}"
+                         Foreground="{DynamicResource LM.Brush.TextPrimary}" CaretBrush="{DynamicResource LM.Brush.Accent}"
+                         Padding="4,5" Margin="0,0,0,4" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Cc" VerticalAlignment="Center" Foreground="{DynamicResource LM.Brush.TextSecondary}" FontSize="12" Margin="0,4" />
+                <TextBox Grid.Row="2" Grid.Column="1"
+                         Text="{Binding CcText, UpdateSourceTrigger=PropertyChanged}"
+                         Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LM.Brush.Border}"
+                         Foreground="{DynamicResource LM.Brush.TextPrimary}" CaretBrush="{DynamicResource LM.Brush.Accent}"
+                         Padding="4,5" Margin="0,0,0,4" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Subject" VerticalAlignment="Center" Foreground="{DynamicResource LM.Brush.TextSecondary}" FontSize="12" Margin="0,4" />
+                <TextBox Grid.Row="3" Grid.Column="1"
+                         Text="{Binding Subject, UpdateSourceTrigger=PropertyChanged}"
+                         FontWeight="SemiBold"
+                         Background="Transparent" BorderThickness="0"
+                         Foreground="{DynamicResource LM.Brush.TextPrimary}" CaretBrush="{DynamicResource LM.Brush.Accent}"
+                         Padding="4,5" />
+            </Grid>
+        </Border>
+
+        <!-- Formatting Toolbar + Attachments -->
+        <StackPanel Grid.Row="2" Margin="12,8,12,0">
+            <Border Background="{DynamicResource LM.Brush.CardBackground}"
+                    BorderBrush="{DynamicResource LM.Brush.Border}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource LM.Radius.Small}"
+                    Padding="8,4">
+                <DockPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                        <Button Style="{StaticResource LM.Button.Ghost}" Content="B" FontWeight="Bold" Command="{Binding InsertFormattingSnippetCommand}" CommandParameter="bold" ToolTip="Insert Bold (**text**)" Padding="8,3" />
+                        <Button Style="{StaticResource LM.Button.Ghost}" Content="I" FontStyle="Italic" Command="{Binding InsertFormattingSnippetCommand}" CommandParameter="italic" ToolTip="Insert Italic (*text*)" Padding="8,3" />
+                        <Button Style="{StaticResource LM.Button.Ghost}" Content="• List" Command="{Binding InsertFormattingSnippetCommand}" CommandParameter="bullet" Padding="8,3" />
+                        <Button Style="{StaticResource LM.Button.Ghost}" Content="❝ Quote" Command="{Binding InsertFormattingSnippetCommand}" CommandParameter="quote" Padding="8,3" />
+                        <Button Style="{StaticResource LM.Button.Ghost}" Content="Link" Command="{Binding InsertFormattingSnippetCommand}" CommandParameter="link" Padding="8,3" />
+                        <Border Width="1" Background="{DynamicResource LM.Brush.Border}" Margin="6,3" />
+                        <Button Style="{StaticResource LM.Button.Ghost}" Command="{Binding AttachFilesCommand}" Padding="8,3">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Attach16" FontSize="13" Margin="0,0,5,0" />
+                                <TextBlock Text="Attach Files" FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <CheckBox DockPanel.Dock="Right"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Center"
+                              IsChecked="{Binding SendAsFormattedHtml}"
+                              Content="Markdown → HTML"
+                              FontSize="11.5"
+                              Foreground="{DynamicResource LM.Brush.TextSecondary}" />
+                </DockPanel>
+            </Border>
+
+            <!-- Attached Files Pills -->
+            <ItemsControl ItemsSource="{Binding Attachments}"
+                          Margin="0,6,0,0"
+                          Visibility="{Binding Attachments.Count, Converter={StaticResource IntPosToVis}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{DynamicResource LM.Brush.CardBackground}"
+                                BorderBrush="{DynamicResource LM.Brush.Border}"
+                                BorderThickness="1"
+                                CornerRadius="{DynamicResource LM.Radius.Small}"
+                                Padding="8,3"
+                                Margin="0,0,6,4">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Document16" FontSize="12" Foreground="{DynamicResource LM.Brush.Accent}" Margin="0,0,5,0" />
+                                <TextBlock Text="{Binding FileName}" FontSize="11.5" Foreground="{DynamicResource LM.Brush.TextPrimary}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding DisplaySize, StringFormat=' ({0})'}" FontSize="11" Foreground="{DynamicResource LM.Brush.TextSecondary}" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource LM.Button.Ghost}"
+                                        Command="{Binding DataContext.RemoveAttachmentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}"
+                                        Padding="4,0" Margin="4,0,0,0">
+                                    <ui:SymbolIcon Symbol="Dismiss12" FontSize="10" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <!-- Body Editor -->
+        <Border Grid.Row="3"
+                Margin="12,8,12,8"
+                Background="{DynamicResource LM.Brush.ReadingPaneBackground}"
+                BorderBrush="{DynamicResource LM.Brush.Border}"
+                BorderThickness="{DynamicResource LM.Border.Thickness}"
+                CornerRadius="{DynamicResource LM.Radius.Base}"
+                Padding="10">
+            <TextBox Text="{Binding BodyText, UpdateSourceTrigger=PropertyChanged}"
+                     AcceptsReturn="True"
+                     AcceptsTab="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     FontFamily="{DynamicResource LM.Font.ReaderFamily}"
+                     FontSize="{DynamicResource LM.Font.ReaderSize}"
+                     Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                     CaretBrush="{DynamicResource LM.Brush.Accent}" />
+        </Border>
+
+        <!-- Footer Bar -->
+        <Border Grid.Row="4"
+                Margin="12,0,12,12"
+                Padding="4,2">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="{Binding StatusMessage}"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding StatusMessage, Converter={StaticResource NullToVis}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource LM.Brush.Accent}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                                    <Setter Property="Foreground" Value="#F87171" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Style="{StaticResource LM.Button.Subtle}"
+                            Content="Discard"
+                            Click="OnCloseClick"
+                            Margin="0,0,8,0" />
+                    <Button Style="{StaticResource LM.Button.Accent}"
+                            Command="{Binding SendCommand}"
+                            ToolTip="Send email (Ctrl+Enter)">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Send16" FontSize="13" Margin="0,0,6,0" />
+                            <TextBlock Text="Send" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

@@ -1,0 +1,164 @@
+<UserControl x:Class="LightMail.App.Controls.CustomTitleBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Height="{DynamicResource LM.Chrome.TitleBarHeight}"
+             Background="{DynamicResource LM.Brush.TitleBarBackground}">
+
+    <Border BorderBrush="{DynamicResource LM.Brush.Border}"
+            BorderThickness="0,0,0,1"
+            Background="{DynamicResource LM.Brush.TitleBarBackground}">
+        <Grid x:Name="RootGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Cluster (Brand OR Left-side Window Controls) -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Left-aligned Window Controls (TrafficLights / custom left placement) -->
+                <ContentControl x:Name="LeftControlsHost"
+                                Visibility="Collapsed"
+                                WindowChrome.IsHitTestVisibleInChrome="True" />
+
+                <!-- Brand / App Icon + Title -->
+                <StackPanel x:Name="BrandPanel"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="14,0,10,0">
+                    <Border x:Name="AppIconBadge"
+                            Width="20" Height="20"
+                            CornerRadius="{DynamicResource LM.Radius.Small}"
+                            Background="{DynamicResource LM.Brush.Accent}"
+                            Margin="0,0,9,0">
+                        <ui:SymbolIcon Symbol="Mail20"
+                                       FontSize="12"
+                                       Foreground="#0A0D12"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock x:Name="AppTitleText"
+                               Text="LightMail"
+                               FontFamily="{DynamicResource LM.Font.UiFamily}"
+                               FontSize="{DynamicResource LM.Font.UiBodySize}"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                               VerticalAlignment="Center" />
+                    <Border x:Name="ThemePill"
+                            Margin="10,0,0,0"
+                            Padding="7,2"
+                            CornerRadius="{DynamicResource LM.Radius.Pill}"
+                            Background="{DynamicResource LM.Brush.CardBackground}"
+                            BorderBrush="{DynamicResource LM.Brush.Border}"
+                            BorderThickness="1"
+                            VerticalAlignment="Center">
+                        <TextBlock x:Name="ActiveThemeLabel"
+                                   Text="Windows 11 Mica Dark"
+                                   FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource LM.Brush.TextSecondary}" />
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Center Cluster: Integrated Search / Command Palette Trigger -->
+            <Grid Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Border x:Name="TitleBarSearchContainer"
+                        Width="380"
+                        Height="28"
+                        CornerRadius="{DynamicResource LM.Radius.Pill}"
+                        Background="{DynamicResource LM.Brush.CardBackground}"
+                        BorderBrush="{DynamicResource LM.Brush.Border}"
+                        BorderThickness="{DynamicResource LM.Border.Thickness}"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Grid Margin="10,0,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Symbol="Search20"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0" />
+                        <TextBox x:Name="TitleSearchBox"
+                                 Grid.Column="1"
+                                 Text="{Binding SearchQuery, RelativeSource={RelativeSource AncestorType=UserControl}, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                                 CaretBrush="{DynamicResource LM.Brush.Accent}"
+                                 FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                 FontSize="12"
+                                 VerticalContentAlignment="Center"
+                                 Padding="0" />
+                        <TextBlock Grid.Column="1"
+                                   Text="Search mail, people, or commands..."
+                                   FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text.Length, ElementName=TitleSearchBox}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Border Grid.Column="2"
+                                Background="{DynamicResource LM.Brush.HoverBackground}"
+                                CornerRadius="4"
+                                Padding="5,1"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="Ctrl+K"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource LM.Brush.TextSecondary}" />
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Right Cluster: Quick Actions + Right-side Window Controls -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="QuickActionsPanel"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="0,0,6,0"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Style="{StaticResource LM.Button.Ghost}"
+                            ToolTip="Sync all accounts now"
+                            Click="OnSyncClick"
+                            Padding="7,5"
+                            Margin="0,0,2,0">
+                        <ui:SymbolIcon Symbol="ArrowSync20" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource LM.Button.Ghost}"
+                            ToolTip="Quick toggle Light / Dark theme"
+                            Click="OnToggleQuickThemeClick"
+                            Padding="7,5"
+                            Margin="0,0,2,0">
+                        <ui:SymbolIcon Symbol="DarkTheme20" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource LM.Button.Ghost}"
+                            ToolTip="Open Appearance Studio (Customize &amp; Share Theme)"
+                            Click="OnOpenAppearanceClick"
+                            Padding="7,5"
+                            Margin="0,0,2,0">
+                        <ui:SymbolIcon Symbol="PaintBrush20" FontSize="15" />
+                    </Button>
+                </StackPanel>
+
+                <!-- Right-aligned Window Controls -->
+                <ContentControl x:Name="RightControlsHost"
+                                WindowChrome.IsHitTestVisibleInChrome="True" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

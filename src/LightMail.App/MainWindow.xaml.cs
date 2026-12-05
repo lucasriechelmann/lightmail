@@ -1,0 +1,164 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Shell;
+using CommunityToolkit.Mvvm.Messaging;
+using LightMail.App.Services;
+using LightMail.App.ViewModels;
+using LightMail.Core.Models;
+using LightMail.Core.Theming;
+using Wpf.Ui.Controls;
+
+namespace LightMail.App;
+
+public partial class MainWindow : FluentWindow, IRecipient<ThemeAppliedMessage>
+{
+    private const int WmNcHitTest = 0x0084;
+    private const int HtMaxButton = 9;
+
+    private readonly MainWindowViewModel _viewModel;
+    private readonly ThemeRuntimeEngine _themeEngine;
+    private HwndSource? _hwndSource;
+
+    public MainWindow(MainWindowViewModel viewModel, ThemeRuntimeEngine themeEngine)
+    {
+        InitializeComponent();
+        _viewModel = viewModel;
+        _themeEngine = themeEngine;
+        DataContext = _viewModel;
+
+        WeakReferenceMessenger.Default.Register(this);
+
+        SourceInitialized += OnSourceInitialized;
+        Loaded += OnLoaded;
+        Closed += OnClosed;
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        _hwndSource = HwndSource.FromHwnd(handle);
+        _hwndSource?.AddHook(WndProc);
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        _themeEngine.AttachWindow(this);
+        await _viewModel.InitializeAsync();
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _hwndSource?.RemoveHook(WndProc);
+        WeakReferenceMessenger.Default.UnregisterAll(this);
+    }
+
+    public void Receive(ThemeAppliedMessage message)
+    {
+        var theme = message.Value;
+        AppTitleBar.ApplyTheme(theme);
+        SidebarColumn.Width = theme.Layout.SidebarMode == SidebarMode.CompactRail
+            ? new GridLength(60)
+            : new GridLength(236);
+
+        if (theme.Chrome.HideNativeTitleBar)
+        {
+            WindowChrome.SetWindowChrome(this, new WindowChrome
+            {
+                CaptionHeight = theme.Chrome.TitleBarHeight,
+                ResizeBorderThickness = new Thickness(6),
+                CornerRadius = new CornerRadius(0),
+                GlassFrameThickness = new Thickness(-1),
+                UseAeroCaptionButtons = false
+            });
+        }
+        else
+        {
+            WindowChrome.SetWindowChrome(this, null);
+        }
+    }
+
+    // Enables native Windows 11 Snap Layouts when hovering over our custom Maximize button
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WmNcHitTest && _themeEngine.CurrentTheme.Chrome.HideNativeTitleBar)
+        {
+            var maxRect = AppTitleBar.GetMaximizeButtonScreenRect();
+            if (maxRect.HasValue)
+            {
+                var x = (short)(lParam.ToInt64() & 0xFFFF);
+                var y = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
+                if (maxRect.Value.Contains(new Point(x, y)))
+                {
+                    handled = true;
+                    return new IntPtr(HtMaxButton);
+                }
+            }
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            AppTitleBar.FocusSearch();
+            e.Handled = true;
+        }
+    }
+
+    private void OnOpenAppearanceRequested(object? sender, EventArgs e) =>
+        _viewModel.NavigateToCommand.Execute(NavigationSection.Appearance);
+
+    private void OnToggleQuickThemeRequested(object? sender, EventArgs e) =>
+        _viewModel.ToggleQuickLightDarkCommand.Execute(null);
+
+    private void OnSyncRequested(object? sender, EventArgs e) =>
+        _viewModel.MailWorkspace.SyncNowCommand.Execute(null);
+
+    private void OnFolderSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_viewModel.ActiveSection != NavigationSection.Mail && e.AddedItems.Count > 0)
+        {
+            _viewModel.NavigateToCommand.Execute(NavigationSection.Mail);
+        }
+    }
+
+    private void OnWindowDragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            var files = (string[]?)e.Data.GetData(DataFormats.FileDrop);
+            if (files?.Any(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) == true)
+            {
+                e.Effects = DragDropEffects.Copy;
+                e.Handled = true;
+                return;
+            }
+        }
+
+        e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnWindowDrop(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            return;
+        }
+
+        var files = (string[]?)e.Data.GetData(DataFormats.FileDrop);
+        var themeFile = files?.FirstOrDefault(f =>
+            File.Exists(f) && f.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
+
+        if (!string.IsNullOrWhiteSpace(themeFile))
+        {
+            _viewModel.NavigateToCommand.Execute(NavigationSection.Appearance);
+            await _viewModel.AppearanceStudio.ImportFilePathAsync(themeFile);
+        }
+    }
+}

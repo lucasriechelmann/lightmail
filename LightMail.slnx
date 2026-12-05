@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LightMail.App/LightMail.App.csproj" />
+    <Project Path="src/LightMail.Core/LightMail.Core.csproj" />
+    <Project Path="src/LightMail.Infrastructure/LightMail.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LightMail.Core.Tests/LightMail.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,568 @@
+<UserControl x:Class="LightMail.App.Views.MailWorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:LightMail.App.Controls"
+             xmlns:conv="clr-namespace:LightMail.App.Converters">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True" />
+        <conv:EnumToVisibilityConverter x:Key="EnumToVis" />
+        <conv:HexToBrushConverter x:Key="HexToBrush" />
+        <conv:IntGreaterThanZeroToVisibilityConverter x:Key="IntPosToVis" />
+        <conv:NullToVisibilityConverter x:Key="NullToVis" />
+        <conv:NullToVisibilityConverter x:Key="InvNullToVis" Invert="True" />
+        <conv:RelativeTimeConverter x:Key="RelativeTime" />
+    </UserControl.Resources>
+
+    <Grid x:Name="WorkspaceGrid">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="ListColumn" Width="360" MinWidth="260" />
+            <ColumnDefinition x:Name="VerticalSplitterCol" Width="Auto" />
+            <ColumnDefinition x:Name="ReaderColumn" Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TopRow" Height="*" />
+            <RowDefinition x:Name="HorizontalSplitterRow" Height="Auto" />
+            <RowDefinition x:Name="BottomRow" Height="0" />
+        </Grid.RowDefinitions>
+
+        <!-- Message List Pane -->
+        <Border x:Name="MessageListPane"
+                Grid.Column="0" Grid.Row="0"
+                Background="{DynamicResource LM.Brush.ListBackground}"
+                BorderBrush="{DynamicResource LM.Brush.Border}"
+                BorderThickness="{DynamicResource LM.Border.Thickness}"
+                CornerRadius="{DynamicResource LM.Radius.Base}"
+                Margin="0,0,6,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- List Header -->
+                <Border Grid.Row="0"
+                        BorderBrush="{DynamicResource LM.Brush.Border}"
+                        BorderThickness="0,0,0,1"
+                        Padding="14,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{Binding SelectedFolder.Name, FallbackValue='Unified Inbox'}"
+                                       FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                       FontSize="{DynamicResource LM.Font.UiSubtitleSize}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource LM.Brush.TextPrimary}" />
+                            <TextBlock FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                       FontSize="{DynamicResource LM.Font.UiSmallSize}"
+                                       Foreground="{DynamicResource LM.Brush.TextSecondary}">
+                                <Run Text="{Binding FilteredMessages.Count, Mode=OneWay}" />
+                                <Run Text="messages" />
+                            </TextBlock>
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Style="{StaticResource LM.Button.Accent}"
+                                Command="{Binding ComposeNewCommand}"
+                                Padding="10,5"
+                                VerticalAlignment="Center"
+                                ToolTip="Compose a new email">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Edit20" FontSize="13" Margin="0,0,6,0" />
+                                <TextBlock Text="New Mail" FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Virtualized Message List -->
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding FilteredMessages}"
+                         SelectedItem="{Binding SelectedMessage}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="6"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="{DynamicResource LM.Density.RowGap}" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="ItemBorder"
+                                                Background="Transparent"
+                                                BorderBrush="Transparent"
+                                                BorderThickness="{DynamicResource LM.Border.Thickness}"
+                                                CornerRadius="{DynamicResource LM.Radius.Small}"
+                                                Padding="{DynamicResource LM.Density.ItemPadding}"
+                                                Cursor="Hand">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource LM.Brush.HoverBackground}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource LM.Brush.SelectionBackground}" />
+                                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource LM.Brush.Accent}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Unread Dot + Optional Avatar -->
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,2,10,0">
+                                    <Ellipse Width="7" Height="7"
+                                             Margin="0,0,6,0"
+                                             VerticalAlignment="Center"
+                                             Fill="{DynamicResource LM.Brush.UnreadIndicator}"
+                                             Visibility="{Binding IsUnread, Converter={StaticResource BoolToVis}}" />
+                                    <Border Width="30" Height="30"
+                                            CornerRadius="15"
+                                            Background="{Binding AccountAccentHex, Converter={StaticResource HexToBrush}}"
+                                            Opacity="0.9"
+                                            Visibility="{Binding DataContext.ShowAvatars, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding SenderInitials}"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#0A0D12"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Message Content -->
+                                <StackPanel Grid.Column="1">
+                                    <!-- Line 1: Sender + Badges + Time -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding SenderName}"
+                                                       FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                                       FontSize="{DynamicResource LM.Font.UiBodySize}"
+                                                       Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                                                       TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="FontWeight" Value="Normal" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsUnread}" Value="True">
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <!-- Account Tag -->
+                                            <Border Margin="6,0,0,0"
+                                                    Padding="5,1"
+                                                    CornerRadius="4"
+                                                    Background="{DynamicResource LM.Brush.CardBackground}"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding AccountLabel}"
+                                                           FontSize="10"
+                                                           Foreground="{Binding AccountAccentHex, Converter={StaticResource HexToBrush}}" />
+                                            </Border>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ui:SymbolIcon Symbol="Attach16"
+                                                           FontSize="12"
+                                                           Margin="0,0,5,0"
+                                                           Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                                           Visibility="{Binding HasAttachments, Converter={StaticResource BoolToVis}}" />
+                                            <ui:SymbolIcon Symbol="Flag16"
+                                                           FontSize="12"
+                                                           Margin="0,0,5,0"
+                                                           Foreground="#F59E0B"
+                                                           Visibility="{Binding IsFlagged, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding ReceivedAt, Converter={StaticResource RelativeTime}}"
+                                                       FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                                       FontSize="{DynamicResource LM.Font.UiSmallSize}"
+                                                       Foreground="{DynamicResource LM.Brush.TextSecondary}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Line 2: Subject (hidden only in 1-line compact mode if desired, shown in TwoLine & ThreeLine) -->
+                                    <TextBlock Text="{Binding Subject}"
+                                               Margin="0,2,0,0"
+                                               FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                               FontSize="{DynamicResource LM.Font.UiBodySize}"
+                                               Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                                               TextTrimming="CharacterEllipsis"
+                                               Visibility="{Binding DataContext.MessageRowStyle, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumToVis}, ConverterParameter=TwoLine|ThreeLine}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="FontWeight" Value="Normal" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsUnread}" Value="True">
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+
+                                    <!-- Compact 1-Line inline subject -->
+                                    <TextBlock Text="{Binding Subject}"
+                                               Margin="0,1,0,0"
+                                               FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                               FontSize="{DynamicResource LM.Font.UiSmallSize}"
+                                               Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                               TextTrimming="CharacterEllipsis"
+                                               Visibility="{Binding DataContext.MessageRowStyle, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumToVis}, ConverterParameter=OneLine}" />
+
+                                    <!-- Line 3: Preview Snippet (ThreeLine mode) -->
+                                    <TextBlock Text="{Binding PreviewSnippet}"
+                                               Margin="0,2,0,0"
+                                               FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                               FontSize="{DynamicResource LM.Font.UiSmallSize}"
+                                               Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                               TextTrimming="CharacterEllipsis"
+                                               MaxHeight="34"
+                                               TextWrapping="Wrap"
+                                               Visibility="{Binding DataContext.MessageRowStyle, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumToVis}, ConverterParameter=ThreeLine}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <!-- Vertical Splitter (Right reading pane mode) -->
+        <GridSplitter x:Name="VerticalSplitter"
+                      Grid.Column="1" Grid.Row="0"
+                      Width="5"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Stretch"
+                      Background="Transparent" />
+
+        <!-- Horizontal Splitter (Bottom reading pane mode) -->
+        <GridSplitter x:Name="HorizontalSplitter"
+                      Grid.Column="0" Grid.Row="1"
+                      Grid.ColumnSpan="3"
+                      Height="5"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Center"
+                      Background="Transparent"
+                      Visibility="Collapsed" />
+
+        <!-- Reading Pane -->
+        <Border x:Name="ReadingPane"
+                Grid.Column="2" Grid.Row="0"
+                Background="{DynamicResource LM.Brush.ReadingPaneBackground}"
+                BorderBrush="{DynamicResource LM.Brush.Border}"
+                BorderThickness="{DynamicResource LM.Border.Thickness}"
+                CornerRadius="{DynamicResource LM.Radius.Base}">
+            <Grid>
+                <!-- Empty State -->
+                <StackPanel VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            Visibility="{Binding SelectedMessage, Converter={StaticResource InvNullToVis}}">
+                    <ui:SymbolIcon Symbol="MailRead24"
+                                   FontSize="42"
+                                   Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                   Margin="0,0,0,10" />
+                    <TextBlock Text="Select a message to read"
+                               FontFamily="{DynamicResource LM.Font.UiFamily}"
+                               FontSize="{DynamicResource LM.Font.UiSubtitleSize}"
+                               Foreground="{DynamicResource LM.Brush.TextSecondary}" />
+                </StackPanel>
+
+                <!-- Active Message Content -->
+                <Grid Visibility="{Binding SelectedMessage, Converter={StaticResource NullToVis}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Header + Action Toolbar -->
+                    <Border Grid.Row="0"
+                            BorderBrush="{DynamicResource LM.Brush.Border}"
+                            BorderThickness="0,0,0,1"
+                            Padding="{DynamicResource LM.Density.PanePadding}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Subject + Action Buttons -->
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding SelectedMessage.Subject}"
+                                           FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                           FontSize="{DynamicResource LM.Font.UiTitleSize}"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,12,0" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Command="{Binding ReplyToSelectedCommand}"
+                                            ToolTip="Reply"
+                                            Margin="0,0,2,0">
+                                        <ui:SymbolIcon Symbol="ArrowReply20" FontSize="16" />
+                                    </Button>
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Command="{Binding ReplyAllToSelectedCommand}"
+                                            ToolTip="Reply All"
+                                            Margin="0,0,2,0">
+                                        <ui:SymbolIcon Symbol="ArrowReplyAll20" FontSize="16" />
+                                    </Button>
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Command="{Binding ForwardSelectedCommand}"
+                                            ToolTip="Forward"
+                                            Margin="0,0,6,0">
+                                        <ui:SymbolIcon Symbol="ArrowForward20" FontSize="16" />
+                                    </Button>
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Command="{Binding TogglePlainTextModeCommand}"
+                                            ToolTip="Toggle Plain Text / Rich HTML reader"
+                                            Visibility="{Binding SelectedMessage.HasComplexHtml, Converter={StaticResource BoolToVis}}"
+                                            Margin="0,0,4,0">
+                                        <ui:SymbolIcon Symbol="CodeText20" FontSize="16" />
+                                    </Button>
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Command="{Binding ToggleReadCommand}"
+                                            ToolTip="Toggle Read / Unread"
+                                            Margin="0,0,2,0">
+                                        <ui:SymbolIcon Symbol="MailRead20" FontSize="16" />
+                                    </Button>
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Command="{Binding ToggleFlagCommand}"
+                                            ToolTip="Flag / Unflag"
+                                            Margin="0,0,2,0">
+                                        <ui:SymbolIcon Symbol="Flag20" FontSize="16" />
+                                    </Button>
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Command="{Binding ArchiveMessageCommand}"
+                                            ToolTip="Archive"
+                                            Margin="0,0,2,0">
+                                        <ui:SymbolIcon Symbol="Archive20" FontSize="16" />
+                                    </Button>
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Command="{Binding DeleteMessageCommand}"
+                                            ToolTip="Delete">
+                                        <ui:SymbolIcon Symbol="Delete20" FontSize="16" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Sender Meta Row -->
+                            <Grid Grid.Row="1" Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="36" Height="36"
+                                        CornerRadius="18"
+                                        Margin="0,0,10,0"
+                                        Background="{Binding SelectedMessage.AccountAccentHex, Converter={StaticResource HexToBrush}}">
+                                    <TextBlock Text="{Binding SelectedMessage.SenderInitials}"
+                                               FontWeight="SemiBold"
+                                               Foreground="#0A0D12"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding SelectedMessage.SenderName}"
+                                                   FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                                   FontSize="{DynamicResource LM.Font.UiBodySize}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource LM.Brush.TextPrimary}" />
+                                        <TextBlock Margin="6,0,0,0"
+                                                   FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                                   FontSize="{DynamicResource LM.Font.UiSmallSize}"
+                                                   Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                                   VerticalAlignment="Center">
+                                            <Run Text="&lt;" /><Run Text="{Binding SelectedMessage.SenderEmail, Mode=OneWay}" /><Run Text="&gt;" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <TextBlock FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                               FontSize="{DynamicResource LM.Font.UiSmallSize}"
+                                               Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                               Margin="0,2,0,0">
+                                        <Run Text="Engine:" />
+                                        <Run Text="{Binding ActiveEngineDescription, ElementName=EmailViewer, Mode=OneWay}" Foreground="{DynamicResource LM.Brush.Accent}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding SelectedMessage.ReceivedAt, StringFormat='ddd, MMM d · HH:mm'}"
+                                           FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                           FontSize="{DynamicResource LM.Font.UiSmallSize}"
+                                           Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+
+                            <!-- Attachments Row -->
+                            <ItemsControl Grid.Row="2"
+                                          ItemsSource="{Binding SelectedMessage.AttachmentNames}"
+                                          Margin="0,10,0,0"
+                                          Visibility="{Binding SelectedMessage.HasAttachments, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource LM.Button.Subtle}"
+                                                Command="{Binding DataContext.DownloadAttachmentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="Download &amp; save attachment"
+                                                Padding="9,4"
+                                                Margin="0,0,8,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:SymbolIcon Symbol="ArrowDownload16"
+                                                               FontSize="13"
+                                                               Margin="0,0,6,0"
+                                                               Foreground="{DynamicResource LM.Brush.Accent}" />
+                                                <TextBlock Text="{Binding}"
+                                                           FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource LM.Brush.TextPrimary}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </Border>
+
+                    <!-- Privacy Shield Banner -->
+                    <Border Grid.Row="1"
+                            Margin="14,10,14,0"
+                            Padding="12,8"
+                            CornerRadius="{DynamicResource LM.Radius.Small}"
+                            Background="{DynamicResource LM.Brush.CardBackground}"
+                            BorderBrush="{DynamicResource LM.Brush.Accent}"
+                            BorderThickness="1"
+                            Visibility="{Binding SelectedMessage.HasRemoteImages, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:SymbolIcon Symbol="ShieldCheckmark20"
+                                           FontSize="17"
+                                           Foreground="{DynamicResource LM.Brush.Accent}"
+                                           Margin="0,0,10,0"
+                                           VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="Remote images &amp; 1×1 tracking pixels were blocked for your privacy."
+                                       FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap" />
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        Visibility="{Binding RemoteImagesAllowedForSelected, Converter={StaticResource InvBoolToVis}}">
+                                <Button Style="{StaticResource LM.Button.Subtle}"
+                                        Content="Load once"
+                                        Padding="10,4"
+                                        FontSize="12"
+                                        Margin="0,0,6,0"
+                                        Command="{Binding AllowRemoteImagesOnceCommand}" />
+                                <Button Style="{StaticResource LM.Button.Ghost}"
+                                        Content="Always trust sender"
+                                        Padding="8,4"
+                                        FontSize="12"
+                                        Command="{Binding AlwaysTrustSenderCommand}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Hybrid Native WPF / Lazy Sandboxed WebView2 Reader -->
+                    <Grid Grid.Row="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <controls:HybridEmailViewer x:Name="EmailViewer"
+                                                    Grid.Row="0"
+                                                    Message="{Binding SelectedMessage}"
+                                                    AllowRemoteImages="{Binding RemoteImagesAllowedForSelected}"
+                                                    PreferPlainText="{Binding PreferPlainTextMode}" />
+                        <TextBlock Grid.Row="1"
+                                   Text="{Binding StatusMessage}"
+                                   Margin="14,4,14,6"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource LM.Brush.Accent}"
+                                   Visibility="{Binding StatusMessage, Converter={StaticResource NullToVis}}" />
+                    </Grid>
+
+                    <!-- Inline Quick Reply -->
+                    <Border Grid.Row="3"
+                            BorderBrush="{DynamicResource LM.Brush.Border}"
+                            BorderThickness="0,1,0,0"
+                            Padding="12,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{DynamicResource LM.Brush.CardBackground}"
+                                    BorderBrush="{DynamicResource LM.Brush.Border}"
+                                    BorderThickness="{DynamicResource LM.Border.Thickness}"
+                                    CornerRadius="{DynamicResource LM.Radius.Small}"
+                                    Padding="10,6"
+                                    Margin="0,0,8,0">
+                                <TextBox Text="{Binding QuickReplyText, UpdateSourceTrigger=PropertyChanged}"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                                         CaretBrush="{DynamicResource LM.Brush.Accent}"
+                                         FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                         FontSize="{DynamicResource LM.Font.UiBodySize}"
+                                         ToolTip="Type a quick reply..." />
+                            </Border>
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource LM.Button.Accent}"
+                                    Command="{Binding SendQuickReplyCommand}"
+                                    Padding="14,7">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Send16" FontSize="13" Margin="0,0,6,0" />
+                                    <TextBlock Text="Quick Reply" FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
