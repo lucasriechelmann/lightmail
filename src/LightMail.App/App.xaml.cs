@@ -5,7 +5,6 @@ using LightMail.Core.Contracts;
 using LightMail.Infrastructure.Auth;
 using LightMail.Infrastructure.Calendar;
 using LightMail.Infrastructure.Mail;
-using LightMail.Infrastructure.SampleData;
 using LightMail.Infrastructure.Security;
 using LightMail.Infrastructure.Storage;
 using LightMail.Infrastructure.Theming;
@@ -28,7 +27,6 @@ public partial class App : Application
     {
         // Core & Infrastructure
         services.AddSingleton<IThemePackageService>(_ => new ThemePackageService());
-        services.AddSingleton<ISampleMailService, SampleMailService>();
         services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
         services.AddSingleton<IOAuthService, OAuthPkceService>();
         services.AddSingleton<IMailStore>(_ => new SqliteMailStore());

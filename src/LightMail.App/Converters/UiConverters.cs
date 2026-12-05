@@ -1,9 +1,40 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 
 namespace LightMail.App.Converters;
+
+public sealed partial class EnumDisplayConverter : IValueConverter
+{
+    [GeneratedRegex(@"(?<!^)(?=[A-Z0-9])", RegexOptions.Compiled)]
+    private static partial Regex WordBoundaryRegex();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is null)
+        {
+            return string.Empty;
+        }
+
+        var raw = value.ToString() ?? string.Empty;
+        return raw switch
+        {
+            "ColorsAndBackdrop" => "Colors & Backdrop",
+            "LayoutAndChrome" => "Layout & Chrome",
+            "Windows11" => "Windows 11",
+            "MicaAlt" => "Mica Alt",
+            "OneLine" => "One Line",
+            "TwoLine" => "Two Lines",
+            "ThreeLine" => "Three Lines",
+            _ => WordBoundaryRegex().Replace(raw, " ")
+        };
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Binding.DoNothing;
+}
 
 public sealed class BoolToVisibilityConverter : IValueConverter
 {

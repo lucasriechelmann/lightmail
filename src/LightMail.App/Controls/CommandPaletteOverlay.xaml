@@ -57,7 +57,18 @@
                                  FontFamily="{DynamicResource LM.Font.UiFamily}"
                                  FontSize="15"
                                  VerticalContentAlignment="Center"
-                                 PreviewKeyDown="OnQueryPreviewKeyDown" />
+                                 FocusVisualStyle="{x:Null}"
+                                 PreviewKeyDown="OnQueryPreviewKeyDown">
+                            <TextBox.Template>
+                                <ControlTemplate TargetType="TextBox">
+                                    <ScrollViewer x:Name="PART_ContentHost"
+                                                  Focusable="False"
+                                                  HorizontalScrollBarVisibility="Hidden"
+                                                  VerticalScrollBarVisibility="Hidden"
+                                                  VerticalAlignment="Center" />
+                                </ControlTemplate>
+                            </TextBox.Template>
+                        </TextBox>
                         <TextBlock Grid.Column="1"
                                    Text="Type a command, theme, folder, or search query..."
                                    FontFamily="{DynamicResource LM.Font.UiFamily}"

@@ -306,7 +306,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="RSVP Status" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding RsvpStatuses}" SelectedItem="{Binding RsvpStatus}" />
+                                    <ComboBox ItemsSource="{Binding RsvpStatuses}" SelectedItem="{Binding RsvpStatus}" ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Event Color" Style="{StaticResource FieldLabel}" />

@@ -20,13 +20,6 @@ public interface IThemePackageService
     ThemeValidationResult DecodeShareCode(string shareCode, ThemePackage? baseToMerge = null);
 }
 
-public interface ISampleMailService
-{
-    IReadOnlyList<MailAccount> GetAccounts();
-    IReadOnlyList<MailFolder> GetFolders();
-    IReadOnlyList<MailMessageItem> GetMessages();
-}
-
 public interface ISecretProtector
 {
     string Protect(string plaintext);

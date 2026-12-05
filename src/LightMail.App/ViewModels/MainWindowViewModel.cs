@@ -10,7 +10,8 @@ namespace LightMail.App.ViewModels;
 public sealed partial class MainWindowViewModel :
     ObservableObject,
     IRecipient<ThemeAppliedMessage>,
-    IRecipient<AddCalendarEventMessage>
+    IRecipient<AddCalendarEventMessage>,
+    IRecipient<NavigateSectionMessage>
 {
     public MailWorkspaceViewModel MailWorkspace { get; }
     public AppearanceStudioViewModel AppearanceStudio { get; }
@@ -43,6 +44,7 @@ public sealed partial class MainWindowViewModel :
         ApplyThemeState(themeEngine.CurrentTheme);
         WeakReferenceMessenger.Default.Register<ThemeAppliedMessage>(this);
         WeakReferenceMessenger.Default.Register<AddCalendarEventMessage>(this);
+        WeakReferenceMessenger.Default.Register<NavigateSectionMessage>(this);
     }
 
     public async Task InitializeAsync()
@@ -60,6 +62,11 @@ public sealed partial class MainWindowViewModel :
     {
         ActiveSection = NavigationSection.Calendar;
         _ = Calendar.AddImportedEventAsync(message.Value);
+    }
+
+    public void Receive(NavigateSectionMessage message)
+    {
+        ActiveSection = message.Value;
     }
 
     private void ApplyThemeState(ThemePackage theme)

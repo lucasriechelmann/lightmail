@@ -18,6 +18,9 @@ namespace LightMail.App.ViewModels;
 public sealed class AddCalendarEventMessage(CalendarEventEntity calendarEvent)
     : ValueChangedMessage<CalendarEventEntity>(calendarEvent);
 
+public sealed class NavigateSectionMessage(NavigationSection section)
+    : ValueChangedMessage<NavigationSection>(section);
+
 public sealed partial class MailWorkspaceViewModel :
     ObservableObject,
     IRecipient<ThemeAppliedMessage>,
@@ -25,12 +28,9 @@ public sealed partial class MailWorkspaceViewModel :
 {
     private readonly IMailStore _mailStore;
     private readonly IMailSyncService _syncService;
-    private readonly ISampleMailService _sampleMailService;
     private readonly IComposeWindowService _composeWindowService;
-    private List<MailMessageItem> _sampleMessages;
     private Dictionary<string, ConversationThread> _threadLookup = [];
     private List<MailMessageItem> _bulkSelection = [];
-    private bool _usingRealStore;
 
     public ObservableCollection<MailFolder> Folders { get; } = [];
     public ObservableCollection<MailMessageItem> FilteredMessages { get; } = [];
@@ -47,7 +47,7 @@ public sealed partial class MailWorkspaceViewModel :
     [ObservableProperty] private int _bulkSelectionCount;
     [ObservableProperty] private bool _hasBulkSelection;
     [ObservableProperty] private bool _isSyncing;
-    [ObservableProperty] private bool _isPreviewMode = true;
+    [ObservableProperty] private bool _hasNoAccounts = true;
 
     public bool HasMultipleThreadMessages => SelectedThreadMessages.Count > 1;
 
@@ -63,32 +63,29 @@ public sealed partial class MailWorkspaceViewModel :
     public MailWorkspaceViewModel(
         IMailStore mailStore,
         IMailSyncService syncService,
-        ISampleMailService sampleMailService,
         IComposeWindowService composeWindowService,
         ThemeRuntimeEngine themeEngine)
     {
         _mailStore = mailStore;
         _syncService = syncService;
-        _sampleMailService = sampleMailService;
         _composeWindowService = composeWindowService;
-        _sampleMessages = _sampleMailService.GetMessages().ToList();
 
         ApplyLayoutFromTheme(themeEngine.CurrentTheme);
         WeakReferenceMessenger.Default.Register<ThemeAppliedMessage>(this);
         WeakReferenceMessenger.Default.Register<MailDataChangedMessage>(this);
 
-        LoadSampleFoldersAndMessages();
+        PopulateEmptyVirtualFolders();
     }
 
     public async Task InitializeAsync()
     {
         await _mailStore.InitializeAsync();
-        await ReloadFromStoreOrSampleAsync();
+        await ReloadFromStoreAsync();
     }
 
     public void Receive(ThemeAppliedMessage message) => ApplyLayoutFromTheme(message.Value);
 
-    public void Receive(MailDataChangedMessage message) => _ = ReloadFromStoreOrSampleAsync();
+    public void Receive(MailDataChangedMessage message) => _ = ReloadFromStoreAsync();
 
     private void ApplyLayoutFromTheme(ThemePackage theme)
     {
@@ -98,30 +95,30 @@ public sealed partial class MailWorkspaceViewModel :
         ShowHoverActions = theme.Layout.ShowHoverActions;
     }
 
-    private void LoadSampleFoldersAndMessages()
+    private void PopulateEmptyVirtualFolders()
     {
-        _usingRealStore = false;
-        IsPreviewMode = true;
         Folders.Clear();
-        foreach (var f in _sampleMailService.GetFolders())
-        {
-            Folders.Add(f);
-        }
-
+        Folders.Add(new MailFolder("virtual:unified", null, "Unified Inbox", FolderKind.UnifiedInbox, 0));
+        Folders.Add(new MailFolder("virtual:unread", null, "Unread", FolderKind.Unread, 0));
+        Folders.Add(new MailFolder("virtual:flagged", null, "Flagged", FolderKind.Flagged, 0));
+        Folders.Add(new MailFolder("virtual:snoozed", null, "Snoozed", FolderKind.Snoozed, 0));
         SelectedFolder = Folders.FirstOrDefault();
     }
 
-    public async Task ReloadFromStoreOrSampleAsync()
+    public async Task ReloadFromStoreAsync()
     {
         var accounts = await _mailStore.GetAccountsAsync();
         if (accounts.Count == 0)
         {
-            LoadSampleFoldersAndMessages();
+            HasNoAccounts = true;
+            FilteredMessages.Clear();
+            SelectedThreadMessages.Clear();
+            SelectedMessage = null;
+            PopulateEmptyVirtualFolders();
             return;
         }
 
-        _usingRealStore = true;
-        IsPreviewMode = false;
+        HasNoAccounts = false;
 
         var dbFolders = await _mailStore.GetFoldersAsync();
         var totalInboxUnread = dbFolders.Where(f => f.Kind == FolderKind.Inbox).Sum(f => f.UnreadCount);
@@ -193,21 +190,19 @@ public sealed partial class MailWorkspaceViewModel :
 
     private async Task RefreshFilteredMessagesAsync()
     {
-        var previousSelectedId = SelectedMessage?.Id;
-        IReadOnlyList<MailMessageItem> results;
+        if (HasNoAccounts)
+        {
+            FilteredMessages.Clear();
+            SelectedMessage = null;
+            return;
+        }
 
-        if (_usingRealStore)
-        {
-            var isVirtual = SelectedFolder?.Kind is FolderKind.UnifiedInbox or FolderKind.Unread or FolderKind.Flagged or FolderKind.Snoozed;
-            results = await _mailStore.QueryMessagesAsync(
-                folderId: isVirtual ? null : SelectedFolder?.Id,
-                virtualKind: isVirtual ? SelectedFolder?.Kind : null,
-                searchQuery: SearchQuery);
-        }
-        else
-        {
-            results = QuerySampleMessages();
-        }
+        var previousSelectedId = SelectedMessage?.Id;
+        var isVirtual = SelectedFolder?.Kind is FolderKind.UnifiedInbox or FolderKind.Unread or FolderKind.Flagged or FolderKind.Snoozed;
+        var results = await _mailStore.QueryMessagesAsync(
+            folderId: isVirtual ? null : SelectedFolder?.Id,
+            virtualKind: isVirtual ? SelectedFolder?.Kind : null,
+            searchQuery: SearchQuery);
 
         _threadLookup.Clear();
         IReadOnlyList<MailMessageItem> displayItems;
@@ -239,34 +234,13 @@ public sealed partial class MailWorkspaceViewModel :
                           ?? FilteredMessages.FirstOrDefault();
     }
 
-    private List<MailMessageItem> QuerySampleMessages()
-    {
-        var now = DateTimeOffset.UtcNow;
-        IEnumerable<MailMessageItem> query = _sampleMessages;
-        if (SelectedFolder is not null)
-        {
-            query = SelectedFolder.Kind switch
-            {
-                FolderKind.UnifiedInbox => query.Where(m => m.FolderId.EndsWith("-inbox", StringComparison.OrdinalIgnoreCase) && (m.SnoozedUntilUtc is null || m.SnoozedUntilUtc <= now)),
-                FolderKind.Snoozed => query.Where(m => m.SnoozedUntilUtc is not null && m.SnoozedUntilUtc > now),
-                FolderKind.Unread => query.Where(m => m.IsUnread),
-                FolderKind.Flagged => query.Where(m => m.IsFlagged),
-                _ => query.Where(m => string.Equals(m.FolderId, SelectedFolder.Id, StringComparison.OrdinalIgnoreCase))
-            };
-        }
+    [RelayCommand]
+    private void OpenAccountSetup() =>
+        WeakReferenceMessenger.Default.Send(new NavigateSectionMessage(NavigationSection.Settings));
 
-        if (!string.IsNullOrWhiteSpace(SearchQuery))
-        {
-            var term = SearchQuery.Trim();
-            query = query.Where(m =>
-                m.Subject.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                m.SenderName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                m.SenderEmail.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                m.PlainTextBody.Contains(term, StringComparison.OrdinalIgnoreCase));
-        }
-
-        return query.OrderByDescending(m => m.ReceivedAt).ToList();
-    }
+    [RelayCommand]
+    private void OpenAppearanceStudio() =>
+        WeakReferenceMessenger.Default.Send(new NavigateSectionMessage(NavigationSection.Appearance));
 
     [RelayCommand]
     private async Task SyncNowAsync()
@@ -276,9 +250,9 @@ public sealed partial class MailWorkspaceViewModel :
             return;
         }
 
-        if (!_usingRealStore)
+        if (HasNoAccounts)
         {
-            StatusMessage = "Preview Mode — add an IMAP/SMTP account under 'Accounts & Sync' to sync real mail.";
+            OpenAccountSetup();
             return;
         }
 
@@ -289,7 +263,7 @@ public sealed partial class MailWorkspaceViewModel :
         try
         {
             var count = await _syncService.SyncAllAccountsAsync(progress);
-            await ReloadFromStoreOrSampleAsync();
+            await ReloadFromStoreAsync();
             StatusMessage = $"Sync complete — {count} new messages indexed.";
         }
         catch (Exception ex)
@@ -306,73 +280,39 @@ public sealed partial class MailWorkspaceViewModel :
     private async Task ToggleReadAsync(MailMessageItem? item)
     {
         var target = item ?? SelectedMessage;
-        if (target is null)
-        {
-            return;
-        }
+        if (target is null) return;
 
-        var updated = target with { IsUnread = !target.IsUnread };
-        if (_usingRealStore)
-        {
-            await _syncService.SetMessageFlagsAsync(target, updated.IsUnread, updated.IsFlagged);
-            await ReloadFromStoreOrSampleAsync();
-        }
-        else
-        {
-            ReplaceSampleMessage(target, updated);
-        }
+        await _syncService.SetMessageFlagsAsync(target, !target.IsUnread, target.IsFlagged);
+        await ReloadFromStoreAsync();
     }
 
     [RelayCommand]
     private async Task ToggleFlagAsync(MailMessageItem? item)
     {
         var target = item ?? SelectedMessage;
-        if (target is null)
-        {
-            return;
-        }
+        if (target is null) return;
 
-        var updated = target with { IsFlagged = !target.IsFlagged };
-        if (_usingRealStore)
-        {
-            await _syncService.SetMessageFlagsAsync(target, updated.IsUnread, updated.IsFlagged);
-            await RefreshFilteredMessagesAsync();
-        }
-        else
-        {
-            ReplaceSampleMessage(target, updated);
-        }
+        await _syncService.SetMessageFlagsAsync(target, target.IsUnread, !target.IsFlagged);
+        await RefreshFilteredMessagesAsync();
     }
 
     [RelayCommand]
     private async Task ArchiveMessageAsync(MailMessageItem? item)
     {
         var target = item ?? SelectedMessage;
-        if (target is null)
-        {
-            return;
-        }
+        if (target is null) return;
 
-        if (_usingRealStore)
+        var archiveFolder = (await _mailStore.GetFoldersAsync(target.AccountId))
+            .FirstOrDefault(f => f.Kind == FolderKind.Archive);
+        if (archiveFolder is not null)
         {
-            var archiveFolder = (await _mailStore.GetFoldersAsync(target.AccountId))
-                .FirstOrDefault(f => f.Kind == FolderKind.Archive);
-            if (archiveFolder is not null)
-            {
-                await _mailStore.MoveMessageToFolderAsync(target.Id, archiveFolder.Id, archiveFolder.RemoteName);
-                await ReloadFromStoreOrSampleAsync();
-                StatusMessage = $"Archived \"{target.Subject}\".";
-            }
-            else
-            {
-                StatusMessage = "No Archive folder found for this account.";
-            }
+            await _mailStore.MoveMessageToFolderAsync(target.Id, archiveFolder.Id, archiveFolder.RemoteName);
+            await ReloadFromStoreAsync();
+            StatusMessage = $"Archived \"{target.Subject}\".";
         }
         else
         {
-            var updated = target with { FolderId = "work-archive", IsUnread = false };
-            ReplaceSampleMessage(target, updated);
-            StatusMessage = $"Archived \"{target.Subject}\".";
+            StatusMessage = "No Archive folder found for this account.";
         }
     }
 
@@ -380,22 +320,10 @@ public sealed partial class MailWorkspaceViewModel :
     private async Task DeleteMessageAsync(MailMessageItem? item)
     {
         var target = item ?? SelectedMessage;
-        if (target is null)
-        {
-            return;
-        }
+        if (target is null) return;
 
-        if (_usingRealStore)
-        {
-            await _syncService.DeleteMessageAsync(target);
-            await ReloadFromStoreOrSampleAsync();
-        }
-        else
-        {
-            _sampleMessages.Remove(target);
-            await RefreshFilteredMessagesAsync();
-        }
-
+        await _syncService.DeleteMessageAsync(target);
+        await ReloadFromStoreAsync();
         StatusMessage = $"Deleted \"{target.Subject}\".";
     }
 
@@ -406,16 +334,8 @@ public sealed partial class MailWorkspaceViewModel :
         if (target is null) return;
 
         var tomorrowMorning = new DateTimeOffset(DateTime.Today.AddDays(1).AddHours(9)).ToUniversalTime();
-        if (_usingRealStore)
-        {
-            await _mailStore.SnoozeMessageAsync(target.Id, tomorrowMorning);
-            await ReloadFromStoreOrSampleAsync();
-        }
-        else
-        {
-            ReplaceSampleMessage(target, target with { SnoozedUntilUtc = tomorrowMorning });
-        }
-
+        await _mailStore.SnoozeMessageAsync(target.Id, tomorrowMorning);
+        await ReloadFromStoreAsync();
         StatusMessage = $"Snoozed \"{target.Subject}\" until tomorrow at 09:00.";
     }
 
@@ -425,17 +345,10 @@ public sealed partial class MailWorkspaceViewModel :
         if (_bulkSelection.Count == 0) return;
         foreach (var msg in _bulkSelection.ToList())
         {
-            if (_usingRealStore)
-            {
-                await _syncService.SetMessageFlagsAsync(msg, isUnread: false, msg.IsFlagged);
-            }
-            else
-            {
-                ReplaceSampleMessage(msg, msg with { IsUnread = false });
-            }
+            await _syncService.SetMessageFlagsAsync(msg, isUnread: false, msg.IsFlagged);
         }
 
-        if (_usingRealStore) await ReloadFromStoreOrSampleAsync();
+        await ReloadFromStoreAsync();
         StatusMessage = $"Marked {_bulkSelection.Count} messages as read.";
     }
 
@@ -490,10 +403,7 @@ public sealed partial class MailWorkspaceViewModel :
     [RelayCommand]
     private async Task AlwaysTrustSenderAsync()
     {
-        if (SelectedMessage is null)
-        {
-            return;
-        }
+        if (SelectedMessage is null) return;
 
         await _mailStore.TrustSenderAsync(SelectedMessage.SenderEmail);
         RemoteImagesAllowedForSelected = true;
@@ -512,11 +422,7 @@ public sealed partial class MailWorkspaceViewModel :
     [RelayCommand]
     private void SelectNextMessage()
     {
-        if (FilteredMessages.Count == 0)
-        {
-            return;
-        }
-
+        if (FilteredMessages.Count == 0) return;
         var idx = SelectedMessage is null ? -1 : FilteredMessages.IndexOf(SelectedMessage);
         SelectedMessage = FilteredMessages[Math.Min(idx + 1, FilteredMessages.Count - 1)];
     }
@@ -524,11 +430,7 @@ public sealed partial class MailWorkspaceViewModel :
     [RelayCommand]
     private void SelectPreviousMessage()
     {
-        if (FilteredMessages.Count == 0)
-        {
-            return;
-        }
-
+        if (FilteredMessages.Count == 0) return;
         var idx = SelectedMessage is null ? 1 : FilteredMessages.IndexOf(SelectedMessage);
         SelectedMessage = FilteredMessages[Math.Max(idx - 1, 0)];
     }
@@ -557,34 +459,22 @@ public sealed partial class MailWorkspaceViewModel :
     [RelayCommand]
     private async Task AddInviteToCalendarAsync()
     {
-        if (SelectedMessage is null)
-        {
-            return;
-        }
+        if (SelectedMessage is null) return;
 
         var icsName = SelectedMessage.AttachmentNames
             .FirstOrDefault(n => n.EndsWith(".ics", StringComparison.OrdinalIgnoreCase));
-        if (string.IsNullOrWhiteSpace(icsName))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(icsName)) return;
 
         CalendarEventEntity? parsedEvent = null;
-        if (_usingRealStore)
+        try
         {
-            try
+            var bytes = await _syncService.DownloadAttachmentAsync(SelectedMessage, icsName);
+            if (bytes is not null)
             {
-                var bytes = await _syncService.DownloadAttachmentAsync(SelectedMessage, icsName);
-                if (bytes is not null)
-                {
-                    parsedEvent = IcsCalendarParser.Parse(Encoding.UTF8.GetString(bytes)).FirstOrDefault();
-                }
-            }
-            catch
-            {
-                // Fall back to metadata event if IMAP attachment fetch fails.
+                parsedEvent = IcsCalendarParser.Parse(Encoding.UTF8.GetString(bytes)).FirstOrDefault();
             }
         }
+        catch { }
 
         parsedEvent ??= new CalendarEventEntity
         {
@@ -604,16 +494,7 @@ public sealed partial class MailWorkspaceViewModel :
     [RelayCommand]
     private async Task DownloadAttachmentAsync(string? fileName)
     {
-        if (SelectedMessage is null || string.IsNullOrWhiteSpace(fileName))
-        {
-            return;
-        }
-
-        if (!_usingRealStore)
-        {
-            StatusMessage = $"Preview Mode: \"{fileName}\" downloads directly from IMAP when an account is connected.";
-            return;
-        }
+        if (SelectedMessage is null || string.IsNullOrWhiteSpace(fileName)) return;
 
         try
         {
@@ -651,22 +532,12 @@ public sealed partial class MailWorkspaceViewModel :
     [RelayCommand]
     private async Task SendQuickReplyAsync()
     {
-        if (SelectedMessage is null || string.IsNullOrWhiteSpace(QuickReplyText))
-        {
-            return;
-        }
+        if (SelectedMessage is null || string.IsNullOrWhiteSpace(QuickReplyText)) return;
 
         var replyBody = QuickReplyText.Trim();
         var subject = SelectedMessage.Subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase)
             ? SelectedMessage.Subject
             : $"Re: {SelectedMessage.Subject}";
-
-        if (!_usingRealStore)
-        {
-            StatusMessage = $"Preview Mode: Quick reply to {SelectedMessage.SenderName} ready once an SMTP account is connected.";
-            QuickReplyText = string.Empty;
-            return;
-        }
 
         try
         {
@@ -686,22 +557,6 @@ public sealed partial class MailWorkspaceViewModel :
         catch (Exception ex)
         {
             StatusMessage = $"Failed to send reply: {ex.Message}";
-        }
-    }
-
-    private void ReplaceSampleMessage(MailMessageItem oldItem, MailMessageItem newItem)
-    {
-        var idx = _sampleMessages.IndexOf(oldItem);
-        if (idx >= 0)
-        {
-            _sampleMessages[idx] = newItem;
-        }
-
-        var keepSelected = SelectedMessage?.Id == oldItem.Id;
-        _ = RefreshFilteredMessagesAsync();
-        if (keepSelected)
-        {
-            SelectedMessage = FilteredMessages.FirstOrDefault(m => m.Id == newItem.Id) ?? SelectedMessage;
         }
     }
 }

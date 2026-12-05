@@ -68,44 +68,7 @@ public sealed partial class CalendarViewModel : ObservableObject
     public async Task InitializeAsync()
     {
         await _mailStore.InitializeAsync();
-        var existing = await _mailStore.GetCalendarEventsAsync(
-            DateTimeOffset.Now.AddMonths(-6),
-            DateTimeOffset.Now.AddMonths(6));
-
-        if (existing.Count == 0)
-        {
-            await SeedStarterEventsAsync();
-        }
-
         await RefreshMonthAsync();
-    }
-
-    private async Task SeedStarterEventsAsync()
-    {
-        var today = DateTime.Today;
-        await _mailStore.UpsertCalendarEventAsync(new CalendarEventEntity
-        {
-            Title = "LightMail Design & Architecture Review",
-            StartTime = new DateTimeOffset(today.AddHours(10)),
-            EndTime = new DateTimeOffset(today.AddHours(11)),
-            Location = "Microsoft Teams / Room 4B",
-            Description = "Review native Windows 11 Mica themes, SQLite FTS5 benchmarks, and Phase 5 Calendar.",
-            OrganizerEmail = "elena.vance@contoso.dev",
-            AccentHex = "#4CC2FF",
-            RsvpStatus = CalendarRsvpStatus.Accepted
-        });
-
-        await _mailStore.UpsertCalendarEventAsync(new CalendarEventEntity
-        {
-            Title = "Weekly Engineering Sync",
-            StartTime = new DateTimeOffset(today.AddDays(1).AddHours(14)),
-            EndTime = new DateTimeOffset(today.AddDays(1).AddHours(15)),
-            Location = "Conference Room A",
-            Description = "IMAP IDLE reconnection, OAuth2 PKCE token refresh, and memory footprint profiling.",
-            OrganizerEmail = "m.chen@contoso.dev",
-            AccentHex = "#34D399",
-            RsvpStatus = CalendarRsvpStatus.Accepted
-        });
     }
 
     partial void OnDisplayedMonthChanged(DateTime value)

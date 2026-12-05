@@ -458,11 +458,11 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="Condition" Style="{StaticResource FieldLabel}" />
-                                <ComboBox ItemsSource="{Binding RuleMatchFields}" SelectedItem="{Binding NewRuleMatchField}" />
+                                <ComboBox ItemsSource="{Binding RuleMatchFields}" SelectedItem="{Binding NewRuleMatchField}" ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="Action" Style="{StaticResource FieldLabel}" />
-                                <ComboBox ItemsSource="{Binding RuleActionKinds}" SelectedItem="{Binding NewRuleActionKind}" />
+                                <ComboBox ItemsSource="{Binding RuleActionKinds}" SelectedItem="{Binding NewRuleActionKind}" ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                             </StackPanel>
                         </Grid>
                         <Grid Margin="0,0,0,8">
@@ -498,9 +498,9 @@
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
                                                 <TextBlock FontSize="11" Foreground="{DynamicResource LM.Brush.TextSecondary}">
-                                                    <Run Text="{Binding MatchField}" />
+                                                    <Run Text="{Binding MatchField, Converter={StaticResource LM.EnumDisplayConverter}}" />
                                                     <Run Text="→" />
-                                                    <Run Text="{Binding ActionKind}" Foreground="{DynamicResource LM.Brush.Accent}" />
+                                                    <Run Text="{Binding ActionKind, Converter={StaticResource LM.EnumDisplayConverter}}" Foreground="{DynamicResource LM.Brush.Accent}" />
                                                 </TextBlock>
                                             </StackPanel>
                                             <Button Grid.Column="1"

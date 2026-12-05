@@ -59,11 +59,9 @@ public partial class CustomTitleBar : UserControl
     {
         _currentChrome = theme.Chrome.Clone();
 
-        ActiveThemeLabel.Text = theme.Metadata.Name;
         AppTitleText.Text = string.IsNullOrWhiteSpace(_currentChrome.CustomAppTitle) ? "LightMail" : _currentChrome.CustomAppTitle;
         AppIconBadge.Visibility = _currentChrome.ShowAppIcon ? Visibility.Visible : Visibility.Collapsed;
         AppTitleText.Visibility = _currentChrome.ShowAppTitle ? Visibility.Visible : Visibility.Collapsed;
-        ThemePill.Visibility = _currentChrome.ShowAppTitle ? Visibility.Visible : Visibility.Collapsed;
         TitleBarSearchContainer.Visibility = _currentChrome.ShowSearchInTitleBar ? Visibility.Visible : Visibility.Collapsed;
         QuickActionsPanel.Visibility = _currentChrome.ShowQuickActionsInTitleBar ? Visibility.Visible : Visibility.Collapsed;
 
@@ -281,4 +279,9 @@ public partial class CustomTitleBar : UserControl
 
     private void OnSyncClick(object sender, RoutedEventArgs e) =>
         SyncRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnSearchContainerMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        TitleSearchBox.Focus();
+    }
 }

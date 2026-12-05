@@ -76,49 +76,7 @@ public sealed partial class ContactsViewModel : ObservableObject
     public async Task InitializeAsync()
     {
         await _mailStore.InitializeAsync();
-        var existing = await _mailStore.GetContactsAsync();
-        if (existing.Count == 0)
-        {
-            await SeedStarterContactsAsync();
-        }
-
         await RefreshContactsAsync();
-    }
-
-    private async Task SeedStarterContactsAsync()
-    {
-        await _mailStore.UpsertContactAsync(new ContactEntity
-        {
-            DisplayName = "Elena Vance",
-            EmailAddress = "elena.vance@contoso.dev",
-            Company = "Contoso Engineering",
-            JobTitle = "Principal Product Designer",
-            AvatarAccentHex = "#4CC2FF",
-            IsFavorite = true,
-            Notes = "Design lead for Windows 11 Fluent Craft."
-        });
-
-        await _mailStore.UpsertContactAsync(new ContactEntity
-        {
-            DisplayName = "Marcus Chen",
-            EmailAddress = "m.chen@contoso.dev",
-            Company = "Contoso Engineering",
-            JobTitle = "Staff Systems Engineer",
-            AvatarAccentHex = "#818CF8",
-            IsFavorite = true,
-            Notes = "SQLite FTS5 and IMAP sync reviewer."
-        });
-
-        await _mailStore.UpsertContactAsync(new ContactEntity
-        {
-            DisplayName = "Sofia Almeida",
-            EmailAddress = "sofia.almeida@gmail.com",
-            Company = "Independent",
-            JobTitle = "Frontend Architect",
-            AvatarAccentHex = "#34D399",
-            IsFavorite = false,
-            Notes = "Loves sharing Midnight OLED LightMail themes."
-        });
     }
 
     partial void OnSearchQueryChanged(string value) => _ = RefreshContactsAsync();

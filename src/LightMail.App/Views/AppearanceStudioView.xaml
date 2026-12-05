@@ -86,7 +86,8 @@
                                 <TextBlock Text="Share Scope:" VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource FieldLabel}" />
                                 <ComboBox ItemsSource="{Binding ExportScopes}"
                                           SelectedItem="{Binding ExportScope}"
-                                          Width="165"
+                                          ItemTemplate="{StaticResource LM.EnumItemTemplate}"
+                                          Width="180"
                                           Margin="0,0,12,0" />
                                 <Button Style="{StaticResource LM.Button.Subtle}"
                                         Command="{Binding ExportThemeToFileCommand}"
@@ -190,7 +191,7 @@
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource LM.Brush.TextPrimary}"
                                                    TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Backdrop.Material}"
+                                        <TextBlock Text="{Binding Backdrop.Material, Converter={StaticResource LM.EnumDisplayConverter}}"
                                                    FontSize="11"
                                                    Foreground="{DynamicResource LM.Brush.TextSecondary}" />
                                     </StackPanel>
@@ -271,12 +272,14 @@
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Window Controls Style" Style="{StaticResource FieldLabel}" />
                                     <ComboBox ItemsSource="{Binding WindowControlStyles}"
-                                              SelectedItem="{Binding WindowControlsStyle}" />
+                                              SelectedItem="{Binding WindowControlsStyle}"
+                                              ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Controls Position" Style="{StaticResource FieldLabel}" />
                                     <ComboBox ItemsSource="{Binding WindowControlPositions}"
-                                              SelectedItem="{Binding WindowControlsPosition}" />
+                                              SelectedItem="{Binding WindowControlsPosition}"
+                                              ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                                 </StackPanel>
                             </Grid>
 
@@ -291,8 +294,8 @@
 
                             <WrapPanel>
                                 <CheckBox IsChecked="{Binding ShowAppIcon}" Content="App Icon" Margin="0,0,14,6" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
-                                <CheckBox IsChecked="{Binding ShowAppTitle}" Content="Title &amp; Theme Badge" Margin="0,0,14,6" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
-                                <CheckBox IsChecked="{Binding ShowSearchInTitleBar}" Content="Search Pill (Ctrl+K)" Margin="0,0,14,6" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
+                                <CheckBox IsChecked="{Binding ShowAppTitle}" Content="App Title" Margin="0,0,14,6" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
+                                <CheckBox IsChecked="{Binding ShowSearchInTitleBar}" Content="Search Bar (Ctrl+K)" Margin="0,0,14,6" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
                                 <CheckBox IsChecked="{Binding ShowQuickActionsInTitleBar}" Content="Quick Actions" Margin="0,0,14,6" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
                             </WrapPanel>
                         </StackPanel>
@@ -310,11 +313,11 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Reading Pane Position" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding ReadingPanePositions}" SelectedItem="{Binding ReadingPanePosition}" />
+                                    <ComboBox ItemsSource="{Binding ReadingPanePositions}" SelectedItem="{Binding ReadingPanePosition}" ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Message Row Style" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding MessageRowStyles}" SelectedItem="{Binding MessageRowStyle}" />
+                                    <ComboBox ItemsSource="{Binding MessageRowStyles}" SelectedItem="{Binding MessageRowStyle}" ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                                 </StackPanel>
                             </Grid>
 
@@ -326,11 +329,11 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Density" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding DensityModes}" SelectedItem="{Binding Density}" />
+                                    <ComboBox ItemsSource="{Binding DensityModes}" SelectedItem="{Binding Density}" ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Sidebar Mode" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding SidebarModes}" SelectedItem="{Binding SidebarMode}" />
+                                    <ComboBox ItemsSource="{Binding SidebarModes}" SelectedItem="{Binding SidebarMode}" ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                                 </StackPanel>
                             </Grid>
 
@@ -411,11 +414,11 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Base Theme" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding BaseThemeModes}" SelectedItem="{Binding BaseTheme}" />
+                                    <ComboBox ItemsSource="{Binding BaseThemeModes}" SelectedItem="{Binding BaseTheme}" ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Window Backdrop" Style="{StaticResource FieldLabel}" />
-                                    <ComboBox ItemsSource="{Binding BackdropMaterials}" SelectedItem="{Binding BackdropMaterial}" />
+                                    <ComboBox ItemsSource="{Binding BackdropMaterials}" SelectedItem="{Binding BackdropMaterial}" ItemTemplate="{StaticResource LM.EnumItemTemplate}" />
                                 </StackPanel>
                             </Grid>
 
