@@ -9,6 +9,7 @@ namespace LightMail.App.Services;
 public interface IComposeWindowService
 {
     Task OpenComposeAsync(ComposeMode mode, MailMessageItem? sourceMessage = null);
+    Task OpenComposeToRecipientAsync(string recipientEmail);
 }
 
 public sealed class ComposeWindowService : IComposeWindowService
@@ -24,6 +25,19 @@ public sealed class ComposeWindowService : IComposeWindowService
     {
         var vm = _services.GetRequiredService<ComposeViewModel>();
         await vm.InitializeAsync(mode, sourceMessage);
+
+        var window = new ComposeWindow(vm)
+        {
+            Owner = Application.Current.MainWindow
+        };
+        window.Show();
+    }
+
+    public async Task OpenComposeToRecipientAsync(string recipientEmail)
+    {
+        var vm = _services.GetRequiredService<ComposeViewModel>();
+        await vm.InitializeAsync(ComposeMode.New);
+        vm.ToText = recipientEmail;
 
         var window = new ComposeWindow(vm)
         {

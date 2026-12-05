@@ -69,6 +69,15 @@ public interface IMailStore
 
     Task<string> GetSignatureAsync(string accountIdOrDefault = "default", CancellationToken ct = default);
     Task SaveSignatureAsync(string accountIdOrDefault, string signatureText, CancellationToken ct = default);
+
+    Task<IReadOnlyList<ContactEntity>> GetContactsAsync(string? searchQuery = null, CancellationToken ct = default);
+    Task UpsertContactAsync(ContactEntity contact, CancellationToken ct = default);
+    Task UpsertAutoContactAsync(string displayName, string emailAddress, CancellationToken ct = default);
+    Task DeleteContactAsync(string contactId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<CalendarEventEntity>> GetCalendarEventsAsync(DateTimeOffset rangeStart, DateTimeOffset rangeEnd, CancellationToken ct = default);
+    Task UpsertCalendarEventAsync(CalendarEventEntity calendarEvent, CancellationToken ct = default);
+    Task DeleteCalendarEventAsync(string eventId, CancellationToken ct = default);
 }
 
 public interface IMailSyncService

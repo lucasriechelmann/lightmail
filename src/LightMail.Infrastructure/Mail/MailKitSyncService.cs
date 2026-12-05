@@ -252,6 +252,11 @@ public sealed class MailKitSyncService : IMailSyncService
         await AuthenticateClientAsync(smtp, account, ct);
         await smtp.SendAsync(mime, ct);
         await smtp.DisconnectAsync(true, ct);
+
+        foreach (var recipient in request.To.Concat(request.Cc))
+        {
+            await _mailStore.UpsertAutoContactAsync(string.Empty, recipient, ct);
+        }
     }
 
     public async Task<byte[]?> DownloadAttachmentAsync(

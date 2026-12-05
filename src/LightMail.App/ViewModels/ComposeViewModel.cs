@@ -27,6 +27,8 @@ public sealed partial class ComposeViewModel : ObservableObject
 
     public ObservableCollection<AccountEntity> Accounts { get; } = [];
     public ObservableCollection<AttachmentItem> Attachments { get; } = [];
+    public ObservableCollection<ContactEntity> RecipientSuggestions { get; } = [];
+    private IReadOnlyList<ContactEntity> _cachedContacts = [];
 
     [ObservableProperty] private string _windowTitle = "New Message";
     [ObservableProperty] private AccountEntity? _selectedAccount;
@@ -49,6 +51,7 @@ public sealed partial class ComposeViewModel : ObservableObject
 
     public async Task InitializeAsync(ComposeMode mode, MailMessageItem? sourceMessage = null)
     {
+        _cachedContacts = await _mailStore.GetContactsAsync();
         var accounts = await _mailStore.GetAccountsAsync();
         Accounts.Clear();
         foreach (var account in accounts)
@@ -112,6 +115,54 @@ public sealed partial class ComposeViewModel : ObservableObject
                 BodyText = $"\n\n---------- Forwarded message ----------\nFrom: {sourceMessage.SenderName} <{sourceMessage.SenderEmail}>\nDate: {sourceMessage.ReceivedAt.ToLocalTime():f}\nSubject: {sourceMessage.Subject}\n\n{sourceMessage.PlainTextBody}";
                 break;
         }
+    }
+
+    partial void OnToTextChanged(string value)
+    {
+        RecipientSuggestions.Clear();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        var currentToken = value.Split([',', ';']).LastOrDefault()?.Trim() ?? string.Empty;
+        if (currentToken.Length < 1)
+        {
+            return;
+        }
+
+        var matches = _cachedContacts
+            .Where(c => c.DisplayName.Contains(currentToken, StringComparison.OrdinalIgnoreCase) ||
+                        c.EmailAddress.Contains(currentToken, StringComparison.OrdinalIgnoreCase))
+            .Where(c => !string.Equals(c.EmailAddress, currentToken, StringComparison.OrdinalIgnoreCase))
+            .Take(5);
+
+        foreach (var m in matches)
+        {
+            RecipientSuggestions.Add(m);
+        }
+    }
+
+    [RelayCommand]
+    private void ApplyRecipientSuggestion(ContactEntity? contact)
+    {
+        if (contact is null)
+        {
+            return;
+        }
+
+        var parts = ToText.Split([',', ';'], StringSplitOptions.TrimEntries).ToList();
+        if (parts.Count <= 1)
+        {
+            ToText = contact.EmailAddress;
+        }
+        else
+        {
+            parts[^1] = contact.EmailAddress;
+            ToText = string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+        }
+
+        RecipientSuggestions.Clear();
     }
 
     [RelayCommand]

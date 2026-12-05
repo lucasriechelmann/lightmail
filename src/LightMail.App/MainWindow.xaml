@@ -242,39 +242,13 @@
                 <views:AppearanceStudioView DataContext="{Binding AppearanceStudio}"
                                             Visibility="{Binding DataContext.ActiveSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVis}, ConverterParameter=Appearance}" />
 
-                <!-- Calendar Roadmap Card (Phase 5) -->
-                <Border Style="{StaticResource LM.Card}"
-                        Visibility="{Binding ActiveSection, Converter={StaticResource EnumToVis}, ConverterParameter=Calendar}">
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="480">
-                        <ui:SymbolIcon Symbol="CalendarLtr28" FontSize="44" Foreground="{DynamicResource LM.Brush.Accent}" Margin="0,0,0,12" />
-                        <TextBlock Text="Calendar — Scheduled for Phase 5"
-                                   FontSize="20" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource LM.Brush.TextPrimary}"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="Native Day / Week / Month views with .ics invite parsing in Mail, plus Google Calendar, Microsoft Graph, and CalDAV sync."
-                                   Margin="0,8,0,0"
-                                   TextWrapping="Wrap"
-                                   TextAlignment="Center"
-                                   Foreground="{DynamicResource LM.Brush.TextSecondary}" />
-                    </StackPanel>
-                </Border>
+                <!-- Calendar View -->
+                <views:CalendarView DataContext="{Binding Calendar}"
+                                    Visibility="{Binding DataContext.ActiveSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVis}, ConverterParameter=Calendar}" />
 
-                <!-- Contacts Roadmap Card (Phase 5) -->
-                <Border Style="{StaticResource LM.Card}"
-                        Visibility="{Binding ActiveSection, Converter={StaticResource EnumToVis}, ConverterParameter=Contacts}">
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="480">
-                        <ui:SymbolIcon Symbol="People28" FontSize="44" Foreground="{DynamicResource LM.Brush.Accent}" Margin="0,0,0,12" />
-                        <TextBlock Text="Contacts — Scheduled for Phase 5"
-                                   FontSize="20" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource LM.Brush.TextPrimary}"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="Fast local SQLite contacts directory, auto-collected email correspondents, Compose autocomplete, and Google/Graph/CardDAV sync."
-                                   Margin="0,8,0,0"
-                                   TextWrapping="Wrap"
-                                   TextAlignment="Center"
-                                   Foreground="{DynamicResource LM.Brush.TextSecondary}" />
-                    </StackPanel>
-                </Border>
+                <!-- Contacts Directory View -->
+                <views:ContactsView DataContext="{Binding Contacts}"
+                                    Visibility="{Binding DataContext.ActiveSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVis}, ConverterParameter=Contacts}" />
 
                 <!-- Accounts & Sync Management View -->
                 <views:AccountsView DataContext="{Binding Accounts}"

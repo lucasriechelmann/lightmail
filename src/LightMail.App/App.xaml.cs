@@ -46,6 +46,8 @@ public partial class App : Application
         services.AddSingleton<MailWorkspaceViewModel>();
         services.AddSingleton<AppearanceStudioViewModel>();
         services.AddSingleton<AccountsViewModel>();
+        services.AddSingleton<CalendarViewModel>();
+        services.AddSingleton<ContactsViewModel>();
         services.AddSingleton<MainWindowViewModel>();
 
         // Shell Window

@@ -1,15 +1,21 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging.Messages;
 using LightMail.App.Services;
+using LightMail.Core.Calendar;
 using LightMail.Core.Contracts;
 using LightMail.Core.Models;
 using LightMail.Core.Theming;
 using Microsoft.Win32;
 
 namespace LightMail.App.ViewModels;
+
+public sealed class AddCalendarEventMessage(CalendarEventEntity calendarEvent)
+    : ValueChangedMessage<CalendarEventEntity>(calendarEvent);
 
 public sealed partial class MailWorkspaceViewModel :
     ObservableObject,
@@ -35,6 +41,9 @@ public sealed partial class MailWorkspaceViewModel :
     [ObservableProperty] private bool _preferPlainTextMode;
     [ObservableProperty] private bool _isSyncing;
     [ObservableProperty] private bool _isPreviewMode = true;
+
+    public bool SelectedMessageHasCalendarInvite =>
+        SelectedMessage?.AttachmentNames.Any(n => n.EndsWith(".ics", StringComparison.OrdinalIgnoreCase)) == true;
 
     // Live layout tokens from ThemePackage
     [ObservableProperty] private ReadingPanePosition _readingPanePosition = ReadingPanePosition.Right;
@@ -137,6 +146,7 @@ public sealed partial class MailWorkspaceViewModel :
         QuickReplyText = string.Empty;
         StatusMessage = string.Empty;
         RemoteImagesAllowedForSelected = false;
+        OnPropertyChanged(nameof(SelectedMessageHasCalendarInvite));
 
         if (value is not null && value.HasRemoteImages)
         {
@@ -411,6 +421,53 @@ public sealed partial class MailWorkspaceViewModel :
         SelectedMessage is null
             ? Task.CompletedTask
             : _composeWindowService.OpenComposeAsync(ComposeMode.Forward, SelectedMessage);
+
+    [RelayCommand]
+    private async Task AddInviteToCalendarAsync()
+    {
+        if (SelectedMessage is null)
+        {
+            return;
+        }
+
+        var icsName = SelectedMessage.AttachmentNames
+            .FirstOrDefault(n => n.EndsWith(".ics", StringComparison.OrdinalIgnoreCase));
+        if (string.IsNullOrWhiteSpace(icsName))
+        {
+            return;
+        }
+
+        CalendarEventEntity? parsedEvent = null;
+        if (_usingRealStore)
+        {
+            try
+            {
+                var bytes = await _syncService.DownloadAttachmentAsync(SelectedMessage, icsName);
+                if (bytes is not null)
+                {
+                    parsedEvent = IcsCalendarParser.Parse(Encoding.UTF8.GetString(bytes)).FirstOrDefault();
+                }
+            }
+            catch
+            {
+                // Fall back to metadata event if IMAP attachment fetch fails.
+            }
+        }
+
+        parsedEvent ??= new CalendarEventEntity
+        {
+            Title = SelectedMessage.Subject.Replace("Invitation:", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(),
+            StartTime = new DateTimeOffset(DateTime.Today.AddDays(1).AddHours(10)),
+            EndTime = new DateTimeOffset(DateTime.Today.AddDays(1).AddHours(11)),
+            OrganizerEmail = SelectedMessage.SenderEmail,
+            Description = SelectedMessage.PlainTextBody,
+            AccentHex = SelectedMessage.AccountAccentHex,
+            RsvpStatus = CalendarRsvpStatus.Accepted
+        };
+
+        WeakReferenceMessenger.Default.Send(new AddCalendarEventMessage(parsedEvent));
+        StatusMessage = $"Added \"{parsedEvent.Title}\" to Calendar.";
+    }
 
     [RelayCommand]
     private async Task DownloadAttachmentAsync(string? fileName)

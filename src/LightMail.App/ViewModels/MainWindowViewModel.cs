@@ -7,11 +7,16 @@ using LightMail.Core.Theming;
 
 namespace LightMail.App.ViewModels;
 
-public sealed partial class MainWindowViewModel : ObservableObject, IRecipient<ThemeAppliedMessage>
+public sealed partial class MainWindowViewModel :
+    ObservableObject,
+    IRecipient<ThemeAppliedMessage>,
+    IRecipient<AddCalendarEventMessage>
 {
     public MailWorkspaceViewModel MailWorkspace { get; }
     public AppearanceStudioViewModel AppearanceStudio { get; }
     public AccountsViewModel Accounts { get; }
+    public CalendarViewModel Calendar { get; }
+    public ContactsViewModel Contacts { get; }
     public CommandPaletteViewModel CommandPalette { get; }
 
     [ObservableProperty] private NavigationSection _activeSection = NavigationSection.Mail;
@@ -23,16 +28,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IRecipient<T
         MailWorkspaceViewModel mailWorkspace,
         AppearanceStudioViewModel appearanceStudio,
         AccountsViewModel accounts,
+        CalendarViewModel calendar,
+        ContactsViewModel contacts,
         CommandPaletteViewModel commandPalette,
         ThemeRuntimeEngine themeEngine)
     {
         MailWorkspace = mailWorkspace;
         AppearanceStudio = appearanceStudio;
         Accounts = accounts;
+        Calendar = calendar;
+        Contacts = contacts;
         CommandPalette = commandPalette;
 
         ApplyThemeState(themeEngine.CurrentTheme);
-        WeakReferenceMessenger.Default.Register(this);
+        WeakReferenceMessenger.Default.Register<ThemeAppliedMessage>(this);
+        WeakReferenceMessenger.Default.Register<AddCalendarEventMessage>(this);
     }
 
     public async Task InitializeAsync()
@@ -40,9 +50,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IRecipient<T
         await AppearanceStudio.InitializeAsync();
         await Accounts.InitializeAsync();
         await MailWorkspace.InitializeAsync();
+        await Calendar.InitializeAsync();
+        await Contacts.InitializeAsync();
     }
 
     public void Receive(ThemeAppliedMessage message) => ApplyThemeState(message.Value);
+
+    public void Receive(AddCalendarEventMessage message)
+    {
+        ActiveSection = NavigationSection.Calendar;
+        _ = Calendar.AddImportedEventAsync(message.Value);
+    }
 
     private void ApplyThemeState(ThemePackage theme)
     {

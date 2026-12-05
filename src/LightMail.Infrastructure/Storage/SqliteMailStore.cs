@@ -165,6 +165,36 @@ public sealed class SqliteMailStore : IMailStore
                     AccountKey TEXT PRIMARY KEY,
                     SignatureText TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS Contacts (
+                    Id TEXT PRIMARY KEY,
+                    DisplayName TEXT NOT NULL,
+                    EmailAddress TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    PhoneNumber TEXT NOT NULL DEFAULT '',
+                    Company TEXT NOT NULL DEFAULT '',
+                    JobTitle TEXT NOT NULL DEFAULT '',
+                    Notes TEXT NOT NULL DEFAULT '',
+                    AvatarAccentHex TEXT NOT NULL DEFAULT '#4CC2FF',
+                    IsFavorite INTEGER NOT NULL DEFAULT 0,
+                    LastContactedUtc TEXT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS CalendarEvents (
+                    Id TEXT PRIMARY KEY,
+                    ExternalUid TEXT NOT NULL DEFAULT '',
+                    Title TEXT NOT NULL,
+                    StartUtc TEXT NOT NULL,
+                    EndUtc TEXT NOT NULL,
+                    IsAllDay INTEGER NOT NULL DEFAULT 0,
+                    Location TEXT NOT NULL DEFAULT '',
+                    Description TEXT NOT NULL DEFAULT '',
+                    OrganizerEmail TEXT NOT NULL DEFAULT '',
+                    AttendeesCsv TEXT NOT NULL DEFAULT '',
+                    AccentHex TEXT NOT NULL DEFAULT '#4CC2FF',
+                    RsvpStatus TEXT NOT NULL DEFAULT 'Accepted'
+                );
+
+                CREATE INDEX IF NOT EXISTS IX_CalendarEvents_StartUtc ON CalendarEvents(StartUtc);
                 """);
 
             _initialized = true;
@@ -611,6 +641,162 @@ public sealed class SqliteMailStore : IMailStore
             """, new { Key = key, Text = signatureText ?? string.Empty });
     }
 
+    public async Task<IReadOnlyList<ContactEntity>> GetContactsAsync(string? searchQuery = null, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+
+        if (string.IsNullOrWhiteSpace(searchQuery))
+        {
+            var all = await conn.QueryAsync<ContactRow>(
+                "SELECT * FROM Contacts ORDER BY IsFavorite DESC, DisplayName COLLATE NOCASE, EmailAddress COLLATE NOCASE;");
+            return all.Select(MapContact).ToList();
+        }
+
+        var like = $"%{searchQuery.Trim()}%";
+        var filtered = await conn.QueryAsync<ContactRow>("""
+            SELECT * FROM Contacts
+            WHERE DisplayName LIKE @Like OR EmailAddress LIKE @Like OR Company LIKE @Like OR Notes LIKE @Like
+            ORDER BY IsFavorite DESC, DisplayName COLLATE NOCASE;
+            """, new { Like = like });
+        return filtered.Select(MapContact).ToList();
+    }
+
+    public async Task UpsertContactAsync(ContactEntity contact, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync("""
+            INSERT INTO Contacts (
+                Id, DisplayName, EmailAddress, PhoneNumber, Company, JobTitle, Notes,
+                AvatarAccentHex, IsFavorite, LastContactedUtc
+            )
+            VALUES (
+                @Id, @DisplayName, @EmailAddress, @PhoneNumber, @Company, @JobTitle, @Notes,
+                @AvatarAccentHex, @IsFavorite, @LastContactedUtc
+            )
+            ON CONFLICT(EmailAddress) DO UPDATE SET
+                DisplayName = excluded.DisplayName,
+                PhoneNumber = excluded.PhoneNumber,
+                Company = excluded.Company,
+                JobTitle = excluded.JobTitle,
+                Notes = excluded.Notes,
+                AvatarAccentHex = excluded.AvatarAccentHex,
+                IsFavorite = excluded.IsFavorite,
+                LastContactedUtc = COALESCE(excluded.LastContactedUtc, Contacts.LastContactedUtc);
+            """, new
+        {
+            contact.Id,
+            DisplayName = string.IsNullOrWhiteSpace(contact.DisplayName) ? contact.EmailAddress.Trim() : contact.DisplayName.Trim(),
+            EmailAddress = contact.EmailAddress.Trim(),
+            contact.PhoneNumber,
+            contact.Company,
+            contact.JobTitle,
+            contact.Notes,
+            contact.AvatarAccentHex,
+            IsFavorite = contact.IsFavorite ? 1 : 0,
+            LastContactedUtc = contact.LastContactedUtc?.UtcDateTime.ToString("O")
+        });
+    }
+
+    public async Task UpsertAutoContactAsync(string displayName, string emailAddress, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(emailAddress) || !emailAddress.Contains('@'))
+        {
+            return;
+        }
+
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync("""
+            INSERT INTO Contacts (Id, DisplayName, EmailAddress, LastContactedUtc)
+            VALUES (@Id, @DisplayName, @EmailAddress, @Now)
+            ON CONFLICT(EmailAddress) DO UPDATE SET
+                LastContactedUtc = @Now;
+            """, new
+        {
+            Id = $"cnt-{Guid.NewGuid():N}"[..12],
+            DisplayName = string.IsNullOrWhiteSpace(displayName) ? emailAddress.Trim() : displayName.Trim(),
+            EmailAddress = emailAddress.Trim(),
+            Now = DateTimeOffset.UtcNow.ToString("O")
+        });
+    }
+
+    public async Task DeleteContactAsync(string contactId, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync("DELETE FROM Contacts WHERE Id = @Id;", new { Id = contactId });
+    }
+
+    public async Task<IReadOnlyList<CalendarEventEntity>> GetCalendarEventsAsync(
+        DateTimeOffset rangeStart,
+        DateTimeOffset rangeEnd,
+        CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        var rows = await conn.QueryAsync<CalendarEventRow>("""
+            SELECT * FROM CalendarEvents
+            WHERE EndUtc >= @StartUtc AND StartUtc <= @EndUtc
+            ORDER BY StartUtc ASC;
+            """, new
+        {
+            StartUtc = rangeStart.UtcDateTime.ToString("O"),
+            EndUtc = rangeEnd.UtcDateTime.ToString("O")
+        });
+        return rows.Select(MapCalendarEvent).ToList();
+    }
+
+    public async Task UpsertCalendarEventAsync(CalendarEventEntity calendarEvent, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync("""
+            INSERT INTO CalendarEvents (
+                Id, ExternalUid, Title, StartUtc, EndUtc, IsAllDay,
+                Location, Description, OrganizerEmail, AttendeesCsv, AccentHex, RsvpStatus
+            )
+            VALUES (
+                @Id, @ExternalUid, @Title, @StartUtc, @EndUtc, @IsAllDay,
+                @Location, @Description, @OrganizerEmail, @AttendeesCsv, @AccentHex, @RsvpStatus
+            )
+            ON CONFLICT(Id) DO UPDATE SET
+                ExternalUid = excluded.ExternalUid,
+                Title = excluded.Title,
+                StartUtc = excluded.StartUtc,
+                EndUtc = excluded.EndUtc,
+                IsAllDay = excluded.IsAllDay,
+                Location = excluded.Location,
+                Description = excluded.Description,
+                OrganizerEmail = excluded.OrganizerEmail,
+                AttendeesCsv = excluded.AttendeesCsv,
+                AccentHex = excluded.AccentHex,
+                RsvpStatus = excluded.RsvpStatus;
+            """, new
+        {
+            calendarEvent.Id,
+            calendarEvent.ExternalUid,
+            calendarEvent.Title,
+            StartUtc = calendarEvent.StartTime.UtcDateTime.ToString("O"),
+            EndUtc = calendarEvent.EndTime.UtcDateTime.ToString("O"),
+            IsAllDay = calendarEvent.IsAllDay ? 1 : 0,
+            calendarEvent.Location,
+            calendarEvent.Description,
+            calendarEvent.OrganizerEmail,
+            calendarEvent.AttendeesCsv,
+            calendarEvent.AccentHex,
+            RsvpStatus = calendarEvent.RsvpStatus.ToString()
+        });
+    }
+
+    public async Task DeleteCalendarEventAsync(string eventId, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync("DELETE FROM CalendarEvents WHERE Id = @Id;", new { Id = eventId });
+    }
+
     private async Task<SqliteConnection> OpenConnectionAsync(CancellationToken ct)
     {
         var conn = new SqliteConnection(_connectionString);
@@ -727,6 +913,36 @@ public sealed class SqliteMailStore : IMailStore
         public int ThreadCount { get; set; }
     }
 
+    private static ContactEntity MapContact(ContactRow r) => new()
+    {
+        Id = r.Id,
+        DisplayName = r.DisplayName,
+        EmailAddress = r.EmailAddress,
+        PhoneNumber = r.PhoneNumber,
+        Company = r.Company,
+        JobTitle = r.JobTitle,
+        Notes = r.Notes,
+        AvatarAccentHex = r.AvatarAccentHex,
+        IsFavorite = r.IsFavorite != 0,
+        LastContactedUtc = DateTimeOffset.TryParse(r.LastContactedUtc, out var dt) ? dt : null
+    };
+
+    private static CalendarEventEntity MapCalendarEvent(CalendarEventRow r) => new()
+    {
+        Id = r.Id,
+        ExternalUid = r.ExternalUid,
+        Title = r.Title,
+        StartTime = DateTimeOffset.TryParse(r.StartUtc, out var s) ? s.ToLocalTime() : DateTimeOffset.Now,
+        EndTime = DateTimeOffset.TryParse(r.EndUtc, out var e) ? e.ToLocalTime() : DateTimeOffset.Now.AddHours(1),
+        IsAllDay = r.IsAllDay != 0,
+        Location = r.Location,
+        Description = r.Description,
+        OrganizerEmail = r.OrganizerEmail,
+        AttendeesCsv = r.AttendeesCsv,
+        AccentHex = r.AccentHex,
+        RsvpStatus = Enum.TryParse<CalendarRsvpStatus>(r.RsvpStatus, true, out var st) ? st : CalendarRsvpStatus.Accepted
+    };
+
     private sealed class RuleRow
     {
         public string Id { get; set; } = string.Empty;
@@ -735,5 +951,35 @@ public sealed class SqliteMailStore : IMailStore
         public string MatchField { get; set; } = string.Empty;
         public string MatchValue { get; set; } = string.Empty;
         public string ActionKind { get; set; } = string.Empty;
+    }
+
+    private sealed class ContactRow
+    {
+        public string Id { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+        public string EmailAddress { get; set; } = string.Empty;
+        public string PhoneNumber { get; set; } = string.Empty;
+        public string Company { get; set; } = string.Empty;
+        public string JobTitle { get; set; } = string.Empty;
+        public string Notes { get; set; } = string.Empty;
+        public string AvatarAccentHex { get; set; } = "#4CC2FF";
+        public int IsFavorite { get; set; }
+        public string? LastContactedUtc { get; set; }
+    }
+
+    private sealed class CalendarEventRow
+    {
+        public string Id { get; set; } = string.Empty;
+        public string ExternalUid { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string StartUtc { get; set; } = string.Empty;
+        public string EndUtc { get; set; } = string.Empty;
+        public int IsAllDay { get; set; }
+        public string Location { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string OrganizerEmail { get; set; } = string.Empty;
+        public string AttendeesCsv { get; set; } = string.Empty;
+        public string AccentHex { get; set; } = "#4CC2FF";
+        public string RsvpStatus { get; set; } = "Accepted";
     }
 }
