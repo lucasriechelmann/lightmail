@@ -281,5 +281,11 @@
                                     Visibility="{Binding DataContext.ActiveSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVis}, ConverterParameter=Settings}" />
             </Grid>
         </Grid>
+
+        <!-- Floating Command Palette Overlay (Ctrl+K) -->
+        <controls:CommandPaletteOverlay Grid.Row="0"
+                                        Grid.RowSpan="2"
+                                        Panel.ZIndex="100"
+                                        DataContext="{Binding CommandPalette}" />
     </Grid>
 </ui:FluentWindow>

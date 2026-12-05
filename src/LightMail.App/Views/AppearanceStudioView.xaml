@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:LightMail.App.Controls"
              xmlns:conv="clr-namespace:LightMail.App.Converters">
     <UserControl.Resources>
         <conv:HexToBrushConverter x:Key="HexToBrush" />
@@ -455,89 +456,79 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Fine-Grained Color Tokens -->
+                    <!-- Fine-Grained Color Tokens (with Interactive Color Pickers) -->
                     <Border Style="{StaticResource LM.Card}">
                         <StackPanel>
-                            <TextBlock Text="Fine-Grained Color Tokens (Hex / ARGB)" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="Fine-Grained Color Tokens (Click Swatch for Picker)" Style="{StaticResource SectionTitle}" />
                             <UniformGrid Columns="2">
                                 <StackPanel Margin="0,0,8,10">
                                     <TextBlock Text="Accent" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding AccentHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding AccentHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <controls:ColorPickerField HexColor="{Binding AccentHex}" AllowAlpha="False" />
                                 </StackPanel>
 
                                 <StackPanel Margin="8,0,0,10">
                                     <TextBlock Text="Window Surface" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding WindowBackgroundHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding WindowBackgroundHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <controls:ColorPickerField HexColor="{Binding WindowBackgroundHex}" />
                                 </StackPanel>
 
                                 <StackPanel Margin="0,0,8,10">
                                     <TextBlock Text="Custom Title Bar" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding TitleBarBackgroundHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding TitleBarBackgroundHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <controls:ColorPickerField HexColor="{Binding TitleBarBackgroundHex}" />
                                 </StackPanel>
 
                                 <StackPanel Margin="8,0,0,10">
                                     <TextBlock Text="Sidebar" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding SidebarBackgroundHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding SidebarBackgroundHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <controls:ColorPickerField HexColor="{Binding SidebarBackgroundHex}" />
                                 </StackPanel>
 
                                 <StackPanel Margin="0,0,8,10">
                                     <TextBlock Text="Message List" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding ListBackgroundHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding ListBackgroundHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <controls:ColorPickerField HexColor="{Binding ListBackgroundHex}" />
                                 </StackPanel>
 
                                 <StackPanel Margin="8,0,0,10">
                                     <TextBlock Text="Reading Pane" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding ReadingPaneBackgroundHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding ReadingPaneBackgroundHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <controls:ColorPickerField HexColor="{Binding ReadingPaneBackgroundHex}" />
                                 </StackPanel>
 
                                 <StackPanel Margin="0,0,8,10">
                                     <TextBlock Text="Card Surface" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding CardBackgroundHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding CardBackgroundHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <controls:ColorPickerField HexColor="{Binding CardBackgroundHex}" />
+                                </StackPanel>
+
+                                <StackPanel Margin="8,0,0,10">
+                                    <TextBlock Text="Selection Highlight" Style="{StaticResource FieldLabel}" />
+                                    <controls:ColorPickerField HexColor="{Binding SelectionBackgroundHex}" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,8,10">
+                                    <TextBlock Text="Hover State" Style="{StaticResource FieldLabel}" />
+                                    <controls:ColorPickerField HexColor="{Binding HoverBackgroundHex}" />
                                 </StackPanel>
 
                                 <StackPanel Margin="8,0,0,10">
                                     <TextBlock Text="Borders &amp; Dividers" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding BorderHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding BorderHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <controls:ColorPickerField HexColor="{Binding BorderHex}" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,8,10">
+                                    <TextBlock Text="Primary Text" Style="{StaticResource FieldLabel}" />
+                                    <controls:ColorPickerField HexColor="{Binding TextPrimaryHex}" AllowAlpha="False" />
+                                </StackPanel>
+
+                                <StackPanel Margin="8,0,0,10">
+                                    <TextBlock Text="Secondary Text" Style="{StaticResource FieldLabel}" />
+                                    <controls:ColorPickerField HexColor="{Binding TextSecondaryHex}" AllowAlpha="False" />
                                 </StackPanel>
 
                                 <StackPanel Margin="0,0,8,0">
-                                    <TextBlock Text="Primary Text" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding TextPrimaryHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding TextPrimaryHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <TextBlock Text="Unread Indicator" Style="{StaticResource FieldLabel}" />
+                                    <controls:ColorPickerField HexColor="{Binding UnreadIndicatorHex}" AllowAlpha="False" />
                                 </StackPanel>
 
                                 <StackPanel Margin="8,0,0,0">
                                     <TextBlock Text="Close Hover Color" Style="{StaticResource FieldLabel}" />
-                                    <DockPanel>
-                                        <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0" Background="{Binding CloseButtonHoverHex, Converter={StaticResource HexToBrush}}" BorderBrush="{DynamicResource LM.Brush.Border}" BorderThickness="1" />
-                                        <TextBox Text="{Binding CloseButtonHoverHex, UpdateSourceTrigger=LostFocus}" Style="{StaticResource HexInputBox}" />
-                                    </DockPanel>
+                                    <controls:ColorPickerField HexColor="{Binding CloseButtonHoverHex}" AllowAlpha="False" />
                                 </StackPanel>
                             </UniformGrid>
                         </StackPanel>

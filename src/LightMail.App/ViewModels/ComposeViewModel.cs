@@ -60,9 +60,15 @@ public sealed partial class ComposeViewModel : ObservableObject
             ? Accounts.FirstOrDefault(a => a.Id == sourceMessage.AccountId) ?? Accounts.FirstOrDefault()
             : Accounts.FirstOrDefault();
 
+        var signature = await _mailStore.GetSignatureAsync(SelectedAccount?.Id ?? "default");
+        var signatureBlock = string.IsNullOrWhiteSpace(signature)
+            ? string.Empty
+            : $"\n\n--\n{signature.Trim()}";
+
         if (sourceMessage is null || mode == ComposeMode.New)
         {
             WindowTitle = "New Message";
+            BodyText = signatureBlock;
             return;
         }
 
@@ -70,7 +76,7 @@ public sealed partial class ComposeViewModel : ObservableObject
             ? sourceMessage.MessageIdHeader
             : null;
 
-        var quoteHeader = $"\n\n---\nOn {sourceMessage.ReceivedAt.ToLocalTime():f}, {sourceMessage.SenderName} <{sourceMessage.SenderEmail}> wrote:\n";
+        var quoteHeader = $"{signatureBlock}\n\n---\nOn {sourceMessage.ReceivedAt.ToLocalTime():f}, {sourceMessage.SenderName} <{sourceMessage.SenderEmail}> wrote:\n";
         var quotedBody = string.Join(
             "\n",
             (sourceMessage.PlainTextBody ?? string.Empty)

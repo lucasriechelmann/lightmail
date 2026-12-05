@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:LightMail.App.Controls"
              xmlns:conv="clr-namespace:LightMail.App.Converters">
     <UserControl.Resources>
         <conv:HexToBrushConverter x:Key="HexToBrush" />
@@ -214,7 +215,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="4">
                             <TextBlock Text="Account Color" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding AccentHex, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputField}" />
+                            <controls:ColorPickerField HexColor="{Binding AccentHex}" AllowAlpha="False" />
                         </StackPanel>
                     </Grid>
 
@@ -403,6 +404,107 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+
+            <!-- Email Signature & Local Mail Filtering Rules -->
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Default Signature -->
+                <Border Grid.Column="0" Style="{StaticResource LM.Card}">
+                    <StackPanel>
+                        <TextBlock Text="Default Email Signature" Style="{StaticResource SectionHeading}" />
+                        <TextBlock Text="Automatically appended to new emails and replies (plain text / Markdown)."
+                                   Style="{StaticResource FieldLabel}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <TextBox Text="{Binding DefaultSignature, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputField}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 Height="96"
+                                 VerticalContentAlignment="Top"
+                                 Margin="0,0,0,10" />
+                        <Button Style="{StaticResource LM.Button.Accent}"
+                                Command="{Binding SaveSignatureCommand}"
+                                HorizontalAlignment="Left"
+                                Content="Save Signature" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Local Mail Filtering Rules -->
+                <Border Grid.Column="2" Style="{StaticResource LM.Card}">
+                    <StackPanel>
+                        <TextBlock Text="Local Mail Filtering Rules (Zero Cloud Lock-in)" Style="{StaticResource SectionHeading}" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Condition" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding RuleMatchFields}" SelectedItem="{Binding NewRuleMatchField}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Action" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding RuleActionKinds}" SelectedItem="{Binding NewRuleActionKind}" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0"
+                                     Text="{Binding NewRuleMatchValue, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource InputField}"
+                                     ToolTip="Match text (e.g. newsletter@, [CI], invoice)" />
+                            <Button Grid.Column="2"
+                                    Style="{StaticResource LM.Button.Accent}"
+                                    Command="{Binding AddFilterRuleCommand}"
+                                    Content="Add Rule" />
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding FilterRules}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource LM.Brush.ListBackground}"
+                                            BorderBrush="{DynamicResource LM.Brush.Border}"
+                                            BorderThickness="1"
+                                            CornerRadius="{DynamicResource LM.Radius.Small}"
+                                            Padding="9,6"
+                                            Margin="0,0,0,5">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
+                                                <TextBlock FontSize="11" Foreground="{DynamicResource LM.Brush.TextSecondary}">
+                                                    <Run Text="{Binding MatchField}" />
+                                                    <Run Text="→" />
+                                                    <Run Text="{Binding ActionKind}" Foreground="{DynamicResource LM.Brush.Accent}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Style="{StaticResource LM.Button.Ghost}"
+                                                    Command="{Binding DataContext.DeleteFilterRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Padding="5,2">
+                                                <ui:SymbolIcon Symbol="Delete16" FontSize="13" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

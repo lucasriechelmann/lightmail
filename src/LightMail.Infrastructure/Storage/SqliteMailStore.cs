@@ -151,6 +151,20 @@ public sealed class SqliteMailStore : IMailStore
                     SenderEmail TEXT PRIMARY KEY,
                     TrustedAtUtc TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS MailRules (
+                    Id TEXT PRIMARY KEY,
+                    Name TEXT NOT NULL,
+                    IsEnabled INTEGER NOT NULL DEFAULT 1,
+                    MatchField TEXT NOT NULL,
+                    MatchValue TEXT NOT NULL,
+                    ActionKind TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS Signatures (
+                    AccountKey TEXT PRIMARY KEY,
+                    SignatureText TEXT NOT NULL
+                );
                 """);
 
             _initialized = true;
@@ -520,6 +534,83 @@ public sealed class SqliteMailStore : IMailStore
             """, new { Email = senderEmail.Trim().ToLowerInvariant(), Now = DateTimeOffset.UtcNow.ToString("O") });
     }
 
+    public async Task<IReadOnlyList<MailFilterRule>> GetRulesAsync(CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        var rows = await conn.QueryAsync<RuleRow>("SELECT * FROM MailRules ORDER BY Name COLLATE NOCASE;");
+        return rows.Select(r => new MailFilterRule
+        {
+            Id = r.Id,
+            Name = r.Name,
+            IsEnabled = r.IsEnabled != 0,
+            MatchField = Enum.TryParse<RuleMatchField>(r.MatchField, true, out var mf) ? mf : RuleMatchField.SenderContains,
+            MatchValue = r.MatchValue,
+            ActionKind = Enum.TryParse<RuleActionKind>(r.ActionKind, true, out var ak) ? ak : RuleActionKind.MarkAsRead
+        }).ToList();
+    }
+
+    public async Task UpsertRuleAsync(MailFilterRule rule, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync("""
+            INSERT INTO MailRules (Id, Name, IsEnabled, MatchField, MatchValue, ActionKind)
+            VALUES (@Id, @Name, @IsEnabled, @MatchField, @MatchValue, @ActionKind)
+            ON CONFLICT(Id) DO UPDATE SET
+                Name = excluded.Name,
+                IsEnabled = excluded.IsEnabled,
+                MatchField = excluded.MatchField,
+                MatchValue = excluded.MatchValue,
+                ActionKind = excluded.ActionKind;
+            """, new
+        {
+            rule.Id,
+            rule.Name,
+            IsEnabled = rule.IsEnabled ? 1 : 0,
+            MatchField = rule.MatchField.ToString(),
+            rule.MatchValue,
+            ActionKind = rule.ActionKind.ToString()
+        });
+    }
+
+    public async Task DeleteRuleAsync(string ruleId, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync("DELETE FROM MailRules WHERE Id = @Id;", new { Id = ruleId });
+    }
+
+    public async Task<string> GetSignatureAsync(string accountIdOrDefault = "default", CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        var key = string.IsNullOrWhiteSpace(accountIdOrDefault) ? "default" : accountIdOrDefault;
+        var sig = await conn.ExecuteScalarAsync<string?>(
+            "SELECT SignatureText FROM Signatures WHERE AccountKey = @Key;",
+            new { Key = key });
+
+        if (!string.IsNullOrWhiteSpace(sig) || key == "default")
+        {
+            return sig ?? string.Empty;
+        }
+
+        return await conn.ExecuteScalarAsync<string?>(
+            "SELECT SignatureText FROM Signatures WHERE AccountKey = 'default';") ?? string.Empty;
+    }
+
+    public async Task SaveSignatureAsync(string accountIdOrDefault, string signatureText, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        var key = string.IsNullOrWhiteSpace(accountIdOrDefault) ? "default" : accountIdOrDefault;
+        await conn.ExecuteAsync("""
+            INSERT INTO Signatures (AccountKey, SignatureText)
+            VALUES (@Key, @Text)
+            ON CONFLICT(AccountKey) DO UPDATE SET SignatureText = excluded.SignatureText;
+            """, new { Key = key, Text = signatureText ?? string.Empty });
+    }
+
     private async Task<SqliteConnection> OpenConnectionAsync(CancellationToken ct)
     {
         var conn = new SqliteConnection(_connectionString);
@@ -634,5 +725,15 @@ public sealed class SqliteMailStore : IMailStore
         public int HasRemoteImages { get; set; }
         public int HasComplexHtml { get; set; }
         public int ThreadCount { get; set; }
+    }
+
+    private sealed class RuleRow
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public int IsEnabled { get; set; }
+        public string MatchField { get; set; } = string.Empty;
+        public string MatchValue { get; set; } = string.Empty;
+        public string ActionKind { get; set; } = string.Empty;
     }
 }

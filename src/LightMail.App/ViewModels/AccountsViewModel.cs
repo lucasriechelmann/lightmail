@@ -22,7 +22,10 @@ public sealed partial class AccountsViewModel : ObservableObject
     private readonly TrayNotificationService _trayService;
 
     public ObservableCollection<AccountEntity> Accounts { get; } = [];
+    public ObservableCollection<MailFilterRule> FilterRules { get; } = [];
     public IReadOnlyList<ProviderPreset> ProviderPresets { get; }
+    public IReadOnlyList<RuleMatchField> RuleMatchFields { get; } = Enum.GetValues<RuleMatchField>();
+    public IReadOnlyList<RuleActionKind> RuleActionKinds { get; } = Enum.GetValues<RuleActionKind>();
 
     [ObservableProperty] private ProviderPreset? _selectedPreset;
     [ObservableProperty] private bool _isOAuthProvider;
@@ -48,6 +51,13 @@ public sealed partial class AccountsViewModel : ObservableObject
     // Tray & Background Push state
     [ObservableProperty] private bool _minimizeToTrayOnClose = true;
     [ObservableProperty] private int _activeIdleConnections;
+
+    // Default Email Signature & Local Filter Rule editor
+    [ObservableProperty] private string _defaultSignature = string.Empty;
+    [ObservableProperty] private string _newRuleName = string.Empty;
+    [ObservableProperty] private RuleMatchField _newRuleMatchField = RuleMatchField.SenderContains;
+    [ObservableProperty] private string _newRuleMatchValue = string.Empty;
+    [ObservableProperty] private RuleActionKind _newRuleActionKind = RuleActionKind.MarkAsRead;
 
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusMessage = string.Empty;
@@ -115,6 +125,14 @@ public sealed partial class AccountsViewModel : ObservableObject
 
         CachedMessageCount = await _mailStore.GetTotalMessageCountAsync();
         ActiveIdleConnections = _idleService.ActiveConnectionCount;
+        DefaultSignature = await _mailStore.GetSignatureAsync("default");
+
+        var rules = await _mailStore.GetRulesAsync();
+        FilterRules.Clear();
+        foreach (var rule in rules)
+        {
+            FilterRules.Add(rule);
+        }
     }
 
     public async Task TestConnectionAsync(string rawPassword)
@@ -326,6 +344,53 @@ public sealed partial class AccountsViewModel : ObservableObject
     {
         _trayService.ReclaimIdleMemoryNow();
         SetStatus("Unloaded idle WebView2 instance and reclaimed memory.", isError: false);
+    }
+
+    [RelayCommand]
+    private async Task SaveSignatureAsync()
+    {
+        await _mailStore.SaveSignatureAsync("default", DefaultSignature);
+        SetStatus("Saved default email signature (automatically included in Compose & Replies).", isError: false);
+    }
+
+    [RelayCommand]
+    private async Task AddFilterRuleAsync()
+    {
+        if (NewRuleMatchField != RuleMatchField.HasAttachments && string.IsNullOrWhiteSpace(NewRuleMatchValue))
+        {
+            SetStatus("Enter a keyword/text to match for this rule.", isError: true);
+            return;
+        }
+
+        var rule = new MailFilterRule
+        {
+            Name = string.IsNullOrWhiteSpace(NewRuleName)
+                ? $"{NewRuleMatchField}: {NewRuleMatchValue}"
+                : NewRuleName.Trim(),
+            IsEnabled = true,
+            MatchField = NewRuleMatchField,
+            MatchValue = NewRuleMatchValue.Trim(),
+            ActionKind = NewRuleActionKind
+        };
+
+        await _mailStore.UpsertRuleAsync(rule);
+        NewRuleName = string.Empty;
+        NewRuleMatchValue = string.Empty;
+        await RefreshAccountsAsync();
+        SetStatus($"Added local mail rule \"{rule.Name}\".", isError: false);
+    }
+
+    [RelayCommand]
+    private async Task DeleteFilterRuleAsync(MailFilterRule? rule)
+    {
+        if (rule is null)
+        {
+            return;
+        }
+
+        await _mailStore.DeleteRuleAsync(rule.Id);
+        await RefreshAccountsAsync();
+        SetStatus($"Deleted rule \"{rule.Name}\".", isError: false);
     }
 
     private AccountEntity BuildDraftAccount(string encryptedSecret)

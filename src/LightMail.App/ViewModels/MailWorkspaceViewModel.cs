@@ -368,6 +368,30 @@ public sealed partial class MailWorkspaceViewModel :
     }
 
     [RelayCommand]
+    private void SelectNextMessage()
+    {
+        if (FilteredMessages.Count == 0)
+        {
+            return;
+        }
+
+        var idx = SelectedMessage is null ? -1 : FilteredMessages.IndexOf(SelectedMessage);
+        SelectedMessage = FilteredMessages[Math.Min(idx + 1, FilteredMessages.Count - 1)];
+    }
+
+    [RelayCommand]
+    private void SelectPreviousMessage()
+    {
+        if (FilteredMessages.Count == 0)
+        {
+            return;
+        }
+
+        var idx = SelectedMessage is null ? 1 : FilteredMessages.IndexOf(SelectedMessage);
+        SelectedMessage = FilteredMessages[Math.Max(idx - 1, 0)];
+    }
+
+    [RelayCommand]
     private Task ComposeNewAsync() => _composeWindowService.OpenComposeAsync(ComposeMode.New);
 
     [RelayCommand]

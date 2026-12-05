@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LightMail.Core.Contracts;
 using LightMail.Core.Models;
+using LightMail.Core.Rules;
 using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Net.Smtp;
@@ -102,6 +103,9 @@ public sealed class MailKitSyncService : IMailSyncService
             progress?.Report(new SyncProgressReport(account.Id, account.EmailAddress, "Discovering folders..."));
             var discoveredFolders = await DiscoverAndSaveFoldersAsync(imap, account, ct);
 
+            var activeRules = await _mailStore.GetRulesAsync(ct);
+            var archiveFolder = discoveredFolders.FirstOrDefault(f => f.Kind == FolderKind.Archive);
+
             var foldersToSync = discoveredFolders
                 .Where(f => f.Kind is FolderKind.Inbox or FolderKind.Sent or FolderKind.Drafts or FolderKind.Archive)
                 .ToList();
@@ -154,7 +158,28 @@ public sealed class MailKitSyncService : IMailSyncService
                     }
 
                     var mime = await remoteFolder.GetMessageAsync(summary.UniqueId, ct);
-                    newBatch.Add(MimeMessageMapper.Map(mime, account, folder, summary.UniqueId, flags));
+                    var mapped = MimeMessageMapper.Map(mime, account, folder, summary.UniqueId, flags);
+
+                    if (folder.Kind == FolderKind.Inbox && activeRules.Count > 0)
+                    {
+                        var eval = MailRulesEngine.Evaluate(mapped, activeRules);
+                        if (eval.ShouldDelete)
+                        {
+                            continue;
+                        }
+
+                        mapped = eval.Message;
+                        if (eval.ShouldMoveToArchive && archiveFolder is not null)
+                        {
+                            mapped = mapped with
+                            {
+                                FolderId = archiveFolder.Id,
+                                RemoteFolderName = archiveFolder.RemoteName
+                            };
+                        }
+                    }
+
+                    newBatch.Add(mapped);
                 }
 
                 if (newBatch.Count > 0)

@@ -12,6 +12,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IRecipient<T
     public MailWorkspaceViewModel MailWorkspace { get; }
     public AppearanceStudioViewModel AppearanceStudio { get; }
     public AccountsViewModel Accounts { get; }
+    public CommandPaletteViewModel CommandPalette { get; }
 
     [ObservableProperty] private NavigationSection _activeSection = NavigationSection.Mail;
     [ObservableProperty] private string _globalSearchQuery = string.Empty;
@@ -22,11 +23,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IRecipient<T
         MailWorkspaceViewModel mailWorkspace,
         AppearanceStudioViewModel appearanceStudio,
         AccountsViewModel accounts,
+        CommandPaletteViewModel commandPalette,
         ThemeRuntimeEngine themeEngine)
     {
         MailWorkspace = mailWorkspace;
         AppearanceStudio = appearanceStudio;
         Accounts = accounts;
+        CommandPalette = commandPalette;
 
         ApplyThemeState(themeEngine.CurrentTheme);
         WeakReferenceMessenger.Default.Register(this);
@@ -79,5 +82,61 @@ public sealed partial class MainWindowViewModel : ObservableObject, IRecipient<T
         {
             AppearanceStudio.SelectPresetCommand.Execute(target);
         }
+    }
+
+    [RelayCommand]
+    private void ToggleCommandPalette()
+    {
+        if (CommandPalette.IsOpen)
+        {
+            CommandPalette.Close();
+            return;
+        }
+
+        var items = new List<CommandPaletteItem>
+        {
+            new("Compose New Mail", "Action", "Open the Compose window", "C", () => MailWorkspace.ComposeNewCommand.Execute(null)),
+            new("Sync All Accounts", "Action", "Fetch latest mail via IMAP", "", () => MailWorkspace.SyncNowCommand.Execute(null)),
+            new("Toggle Light / Dark Theme", "Theme", "Switch between Windows 11 Mica Dark & Light", "", () => ToggleQuickLightDark()),
+            new("Toggle Compact Sidebar", "Layout", "Collapse or expand the left navigation rail", "", () => ToggleSidebarMode()),
+            new("Open Appearance Studio", "Navigate", "Customize colors, custom header, layout & share themes", "", () => ActiveSection = NavigationSection.Appearance),
+            new("Open Accounts & Sync", "Navigate", "Manage IMAP/SMTP, OAuth2, rules, signatures & tray", "", () => ActiveSection = NavigationSection.Settings),
+            new("Go to Mail", "Navigate", "Switch to the 3-pane Mail workspace", "", () => ActiveSection = NavigationSection.Mail),
+            new("Go to Calendar", "Navigate", "Switch to Calendar view", "", () => ActiveSection = NavigationSection.Calendar),
+            new("Go to Contacts", "Navigate", "Switch to Contacts directory", "", () => ActiveSection = NavigationSection.Contacts),
+            new("Reclaim WebView2 Memory", "System", "Unload idle HTML renderer to minimize RAM", "", () => Accounts.ReclaimMemoryNowCommand.Execute(null))
+        };
+
+        foreach (var folder in MailWorkspace.Folders)
+        {
+            var targetFolder = folder;
+            items.Add(new CommandPaletteItem(
+                $"Folder: {targetFolder.Name}",
+                "Folder",
+                $"{targetFolder.UnreadCount} unread",
+                string.Empty,
+                () =>
+                {
+                    ActiveSection = NavigationSection.Mail;
+                    MailWorkspace.SelectedFolder = targetFolder;
+                }));
+        }
+
+        foreach (var theme in AppearanceStudio.BuiltInPresets.Concat(AppearanceStudio.SavedUserThemes))
+        {
+            var targetTheme = theme;
+            items.Add(new CommandPaletteItem(
+                $"Theme: {targetTheme.Metadata.Name}",
+                "Theme",
+                targetTheme.Metadata.Description,
+                string.Empty,
+                () => AppearanceStudio.SelectPresetCommand.Execute(targetTheme)));
+        }
+
+        CommandPalette.Open(items, query => () =>
+        {
+            ActiveSection = NavigationSection.Mail;
+            GlobalSearchQuery = query;
+        });
     }
 }

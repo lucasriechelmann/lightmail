@@ -138,12 +138,83 @@ public partial class MainWindow : FluentWindow, IRecipient<ThemeAppliedMessage>
 
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+        // Ctrl+K or Ctrl+P toggles Command Palette
+        if ((e.Key == Key.K || e.Key == Key.P) && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            _viewModel.ToggleCommandPaletteCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        // Ignore single-key shortcuts when Command Palette is open or user is typing in a text/input control
+        if (_viewModel.CommandPalette.IsOpen ||
+            Keyboard.Modifiers != ModifierKeys.None ||
+            IsTextInputFocused())
+        {
+            return;
+        }
+
+        if (e.Key == Key.OemQuestion) // '/' focuses search bar
         {
             AppTitleBar.FocusSearch();
             e.Handled = true;
+            return;
+        }
+
+        if (_viewModel.ActiveSection != NavigationSection.Mail)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.J:
+                _viewModel.MailWorkspace.SelectNextMessageCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.K:
+                _viewModel.MailWorkspace.SelectPreviousMessageCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.C:
+                _viewModel.MailWorkspace.ComposeNewCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.R:
+                _viewModel.MailWorkspace.ReplyToSelectedCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.A:
+                _viewModel.MailWorkspace.ReplyAllToSelectedCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.F:
+                _viewModel.MailWorkspace.ForwardSelectedCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.E:
+                _viewModel.MailWorkspace.ArchiveMessageCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.Delete:
+                _viewModel.MailWorkspace.DeleteMessageCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.U:
+                _viewModel.MailWorkspace.ToggleReadCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.S:
+                _viewModel.MailWorkspace.ToggleFlagCommand.Execute(null);
+                e.Handled = true;
+                break;
         }
     }
+
+    private static bool IsTextInputFocused() =>
+        Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase
+            or System.Windows.Controls.PasswordBox
+            or ComboBox;
 
     private void OnOpenAppearanceRequested(object? sender, EventArgs e) =>
         _viewModel.NavigateToCommand.Execute(NavigationSection.Appearance);

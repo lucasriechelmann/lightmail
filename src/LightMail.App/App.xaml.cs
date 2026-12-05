@@ -42,6 +42,7 @@ public partial class App : Application
 
         // ViewModels
         services.AddTransient<ComposeViewModel>();
+        services.AddSingleton<CommandPaletteViewModel>();
         services.AddSingleton<MailWorkspaceViewModel>();
         services.AddSingleton<AppearanceStudioViewModel>();
         services.AddSingleton<AccountsViewModel>();

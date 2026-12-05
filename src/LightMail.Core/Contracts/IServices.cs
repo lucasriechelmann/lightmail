@@ -62,6 +62,13 @@ public interface IMailStore
 
     Task<bool> IsSenderTrustedAsync(string senderEmail, CancellationToken ct = default);
     Task TrustSenderAsync(string senderEmail, CancellationToken ct = default);
+
+    Task<IReadOnlyList<MailFilterRule>> GetRulesAsync(CancellationToken ct = default);
+    Task UpsertRuleAsync(MailFilterRule rule, CancellationToken ct = default);
+    Task DeleteRuleAsync(string ruleId, CancellationToken ct = default);
+
+    Task<string> GetSignatureAsync(string accountIdOrDefault = "default", CancellationToken ct = default);
+    Task SaveSignatureAsync(string accountIdOrDefault, string signatureText, CancellationToken ct = default);
 }
 
 public interface IMailSyncService
