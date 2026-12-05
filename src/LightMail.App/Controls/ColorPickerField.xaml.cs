@@ -31,6 +31,7 @@ public partial class ColorPickerField : UserControl
         "#FFFFFF", "#F3F3F3", "#9CA3AF", "#272727", "#181A1F", "#090B0E", "#14FFFFFF", "#1FFFFFFF", "#00000000"
     ];
 
+    private bool _isInitialized;
     private bool _suppressUpdates;
     private bool _isDraggingSv;
     private double _hue = 200;
@@ -53,13 +54,14 @@ public partial class ColorPickerField : UserControl
     public ColorPickerField()
     {
         InitializeComponent();
+        _isInitialized = true;
         BuildQuickSwatches();
         Loaded += (_, _) => SyncFromHex(HexColor);
     }
 
     private static void OnHexColorChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is ColorPickerField picker && !picker._suppressUpdates)
+        if (d is ColorPickerField picker && picker._isInitialized && !picker._suppressUpdates)
         {
             picker.SyncFromHex(e.NewValue as string);
         }
@@ -67,7 +69,7 @@ public partial class ColorPickerField : UserControl
 
     private static void OnAllowAlphaChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is ColorPickerField picker)
+        if (d is ColorPickerField picker && picker._isInitialized && picker.AlphaSection is not null)
         {
             picker.AlphaSection.Visibility = picker.AllowAlpha ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -118,7 +120,7 @@ public partial class ColorPickerField : UserControl
 
     private void SyncFromHex(string? hex)
     {
-        if (!ColorMath.TryParseHex(hex, out var rgba))
+        if (!_isInitialized || !ColorMath.TryParseHex(hex, out var rgba))
         {
             return;
         }
@@ -167,6 +169,11 @@ public partial class ColorPickerField : UserControl
 
     private void UpdateVisuals(RgbaColor rgba)
     {
+        if (!_isInitialized || PopupPreviewSwatch is null || SwatchPreviewBorder is null)
+        {
+            return;
+        }
+
         var pureHue = ColorMath.HsvToRgb(new HsvColor(_hue, 1.0, 1.0, 255));
         HueBaseRect.Fill = new SolidColorBrush(Color.FromRgb(pureHue.R, pureHue.G, pureHue.B));
 
@@ -207,14 +214,14 @@ public partial class ColorPickerField : UserControl
 
     private void OnHueSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_suppressUpdates) return;
+        if (!_isInitialized || _suppressUpdates) return;
         _hue = e.NewValue;
         CommitFromHsv();
     }
 
     private void OnAlphaSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_suppressUpdates) return;
+        if (!_isInitialized || _suppressUpdates) return;
         _alpha = (byte)Math.Round(e.NewValue);
         CommitFromHsv();
     }
