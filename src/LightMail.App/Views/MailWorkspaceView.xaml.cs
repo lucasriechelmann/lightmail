@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using LightMail.App.ViewModels;
+using LightMail.Core.Models;
 using LightMail.Core.Theming;
 
 namespace LightMail.App.Views;
@@ -12,6 +13,15 @@ public partial class MailWorkspaceView : UserControl
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+    }
+
+    private void OnMessageListSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is MailWorkspaceViewModel vm && sender is ListBox lb)
+        {
+            var selected = lb.SelectedItems.OfType<MailMessageItem>().ToList();
+            vm.UpdateBulkSelection(selected);
+        }
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)

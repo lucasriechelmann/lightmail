@@ -102,12 +102,26 @@ public sealed class ThemeMetadata
 public sealed class BackdropSettings
 {
     public BackdropMaterial Material { get; set; } = BackdropMaterial.Mica;
-    public double TintOpacity { get; set; } = 0.85;
+    public double TintOpacity { get; set; } = 0.0;
+    public bool UseGradientBackground { get; set; }
+    public string GradientStartHex { get; set; } = "#1E293B";
+    public string GradientEndHex { get; set; } = "#0F172A";
+    public double GradientAngle { get; set; } = 135.0;
+    public string WallpaperImagePath { get; set; } = string.Empty;
+    public double WallpaperBlurRadius { get; set; } = 12.0;
+    public double WallpaperDimOpacity { get; set; } = 0.35;
 
     public BackdropSettings Clone() => new()
     {
         Material = Material,
-        TintOpacity = TintOpacity
+        TintOpacity = TintOpacity,
+        UseGradientBackground = UseGradientBackground,
+        GradientStartHex = GradientStartHex,
+        GradientEndHex = GradientEndHex,
+        GradientAngle = GradientAngle,
+        WallpaperImagePath = WallpaperImagePath,
+        WallpaperBlurRadius = WallpaperBlurRadius,
+        WallpaperDimOpacity = WallpaperDimOpacity
     };
 }
 
@@ -183,6 +197,7 @@ public sealed class ChromeSettings
 {
     public bool HideNativeTitleBar { get; set; } = true;
     public double TitleBarHeight { get; set; } = 40.0;
+    public string CustomAppTitle { get; set; } = "LightMail";
     public WindowControlsStyle WindowControlsStyle { get; set; } = WindowControlsStyle.Windows11;
     public WindowControlsPosition WindowControlsPosition { get; set; } = WindowControlsPosition.Right;
     public bool ShowAppIcon { get; set; } = true;
@@ -194,6 +209,7 @@ public sealed class ChromeSettings
     {
         HideNativeTitleBar = HideNativeTitleBar,
         TitleBarHeight = TitleBarHeight,
+        CustomAppTitle = CustomAppTitle,
         WindowControlsStyle = WindowControlsStyle,
         WindowControlsPosition = WindowControlsPosition,
         ShowAppIcon = ShowAppIcon,

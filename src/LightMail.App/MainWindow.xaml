@@ -34,6 +34,13 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Custom Gradient / Wallpaper Backdrop Layer (Appearance Studio v2) -->
+        <Grid Grid.Row="0" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True">
+            <Border x:Name="GradientBackdropLayer" Visibility="Collapsed" />
+            <Image x:Name="WallpaperImageLayer" Stretch="UniformToFill" Visibility="Collapsed" />
+            <Rectangle x:Name="WallpaperDimLayer" Fill="#000000" Visibility="Collapsed" />
+        </Grid>
+
         <!-- Fully Customizable Windows 11 Title Bar -->
         <controls:CustomTitleBar x:Name="AppTitleBar"
                                  Grid.Row="0"

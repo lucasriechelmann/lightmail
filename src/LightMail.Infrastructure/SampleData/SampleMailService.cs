@@ -17,6 +17,7 @@ public sealed class SampleMailService : ISampleMailService
         new("unified-inbox", null, "Unified Inbox", FolderKind.UnifiedInbox, 6),
         new("unified-unread", null, "Unread", FolderKind.Unread, 6),
         new("unified-flagged", null, "Flagged", FolderKind.Flagged, 2),
+        new("unified-snoozed", null, "Snoozed", FolderKind.Snoozed, 0),
         new("work-inbox", "acc-work", "Inbox", FolderKind.Inbox, 3),
         new("work-sent", "acc-work", "Sent", FolderKind.Sent, 0),
         new("work-archive", "acc-work", "Archive", FolderKind.Archive, 0),

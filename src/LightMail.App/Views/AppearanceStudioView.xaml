@@ -286,6 +286,9 @@
                             </TextBlock>
                             <Slider Minimum="28" Maximum="56" Value="{Binding TitleBarHeight}" TickFrequency="2" IsSnapToTickEnabled="True" Margin="0,0,0,10" />
 
+                            <TextBlock Text="Custom Header Title" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding CustomAppTitle, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource HexInputBox}" Margin="0,0,0,10" />
+
                             <WrapPanel>
                                 <CheckBox IsChecked="{Binding ShowAppIcon}" Content="App Icon" Margin="0,0,14,6" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
                                 <CheckBox IsChecked="{Binding ShowAppTitle}" Content="Title &amp; Theme Badge" Margin="0,0,14,6" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
@@ -421,6 +424,73 @@
                                 <Run Text="{Binding TintOpacity, StringFormat='{}{0:P0}'}" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
                             </TextBlock>
                             <Slider Minimum="0.0" Maximum="1.0" Value="{Binding TintOpacity}" TickFrequency="0.05" IsSnapToTickEnabled="True" Margin="0,0,0,10" />
+
+                            <!-- Custom Gradient & Wallpaper Studio -->
+                            <Border Background="{DynamicResource LM.Brush.ListBackground}"
+                                    BorderBrush="{DynamicResource LM.Brush.Border}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource LM.Radius.Small}"
+                                    Padding="10"
+                                    Margin="0,0,0,12">
+                                <StackPanel>
+                                    <CheckBox IsChecked="{Binding UseGradientBackground}"
+                                              Content="Enable Custom Gradient Backdrop"
+                                              Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                                              Margin="0,0,0,8" />
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Gradient Start" Style="{StaticResource FieldLabel}" />
+                                            <controls:ColorPickerField HexColor="{Binding GradientStartHex}" AllowAlpha="False" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Gradient End" Style="{StaticResource FieldLabel}" />
+                                            <controls:ColorPickerField HexColor="{Binding GradientEndHex}" AllowAlpha="False" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource FieldLabel}">
+                                        <Run Text="Gradient Angle:" />
+                                        <Run Text="{Binding GradientAngle, StringFormat='{}{0:F0}°'}" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
+                                    </TextBlock>
+                                    <Slider Minimum="0" Maximum="360" Value="{Binding GradientAngle}" TickFrequency="15" IsSnapToTickEnabled="True" Margin="0,0,0,8" />
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                                        <Button Style="{StaticResource LM.Button.Subtle}" Command="{Binding BrowseWallpaperCommand}" Margin="0,0,8,0" Padding="10,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:SymbolIcon Symbol="Image20" FontSize="14" Margin="0,0,6,0" />
+                                                <TextBlock Text="Choose Wallpaper..." FontSize="12" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource LM.Button.Ghost}" Command="{Binding ClearWallpaperCommand}" Content="Clear" FontSize="12" Padding="8,4" />
+                                    </StackPanel>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Style="{StaticResource FieldLabel}">
+                                                <Run Text="Blur:" />
+                                                <Run Text="{Binding WallpaperBlurRadius, StringFormat='{}{0:F0} px'}" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
+                                            </TextBlock>
+                                            <Slider Minimum="0" Maximum="40" Value="{Binding WallpaperBlurRadius}" TickFrequency="2" IsSnapToTickEnabled="True" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Style="{StaticResource FieldLabel}">
+                                                <Run Text="Dim Scrim:" />
+                                                <Run Text="{Binding WallpaperDimOpacity, StringFormat='{}{0:P0}'}" Foreground="{DynamicResource LM.Brush.TextPrimary}" />
+                                            </TextBlock>
+                                            <Slider Minimum="0" Maximum="0.9" Value="{Binding WallpaperDimOpacity}" TickFrequency="0.05" IsSnapToTickEnabled="True" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
 
                             <CheckBox IsChecked="{Binding UseSystemAccent}"
                                       Content="Sync with Windows 11 System Accent Color"

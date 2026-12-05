@@ -38,6 +38,7 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -61,25 +62,62 @@
                                        FontSize="{DynamicResource LM.Font.UiSmallSize}"
                                        Foreground="{DynamicResource LM.Brush.TextSecondary}">
                                 <Run Text="{Binding FilteredMessages.Count, Mode=OneWay}" />
-                                <Run Text="messages" />
+                                <Run Text="items" />
                             </TextBlock>
                         </StackPanel>
-                        <Button Grid.Column="1"
-                                Style="{StaticResource LM.Button.Accent}"
-                                Command="{Binding ComposeNewCommand}"
-                                Padding="10,5"
-                                VerticalAlignment="Center"
-                                ToolTip="Compose a new email">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Edit20" FontSize="13" Margin="0,0,6,0" />
-                                <TextBlock Text="New Mail" FontSize="12" />
-                            </StackPanel>
-                        </Button>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource LM.Button.Ghost}"
+                                    Command="{Binding ToggleConversationThreadingCommand}"
+                                    Padding="7,5"
+                                    Margin="0,0,6,0"
+                                    ToolTip="Toggle Conversation Threading / Flat List">
+                                <ui:SymbolIcon Symbol="ChatMultiple20" FontSize="15" />
+                            </Button>
+                            <Button Style="{StaticResource LM.Button.Accent}"
+                                    Command="{Binding ComposeNewCommand}"
+                                    Padding="10,5"
+                                    VerticalAlignment="Center"
+                                    ToolTip="Compose a new email (C)">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Edit20" FontSize="13" Margin="0,0,6,0" />
+                                    <TextBlock Text="New Mail" FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Multi-Select Bulk Action Bar -->
+                <Border Grid.Row="1"
+                        Background="{DynamicResource LM.Brush.SelectionBackground}"
+                        BorderBrush="{DynamicResource LM.Brush.Border}"
+                        BorderThickness="0,0,0,1"
+                        Padding="10,6"
+                        Visibility="{Binding HasBulkSelection, Converter={StaticResource BoolToVis}}">
+                    <Grid>
+                        <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource LM.Brush.TextPrimary}">
+                            <Run Text="{Binding BulkSelectionCount, Mode=OneWay}" />
+                            <Run Text="selected" />
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Style="{StaticResource LM.Button.Ghost}" Command="{Binding BulkMarkReadCommand}" ToolTip="Mark all read" Padding="6,3">
+                                <ui:SymbolIcon Symbol="MailRead16" FontSize="14" />
+                            </Button>
+                            <Button Style="{StaticResource LM.Button.Ghost}" Command="{Binding BulkArchiveCommand}" ToolTip="Archive selected" Padding="6,3">
+                                <ui:SymbolIcon Symbol="Archive16" FontSize="14" />
+                            </Button>
+                            <Button Style="{StaticResource LM.Button.Ghost}" Command="{Binding BulkDeleteCommand}" ToolTip="Delete selected" Padding="6,3">
+                                <ui:SymbolIcon Symbol="Delete16" FontSize="14" />
+                            </Button>
+                        </StackPanel>
                     </Grid>
                 </Border>
 
                 <!-- Virtualized Message List -->
-                <ListBox Grid.Row="1"
+                <ListBox x:Name="MessagesListBox"
+                         Grid.Row="2"
+                         SelectionMode="Extended"
+                         SelectionChanged="OnMessageListSelectionChanged"
                          ItemsSource="{Binding FilteredMessages}"
                          SelectedItem="{Binding SelectedMessage}"
                          Background="Transparent"
@@ -245,6 +283,58 @@
                                                TextWrapping="Wrap"
                                                Visibility="{Binding DataContext.MessageRowStyle, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumToVis}, ConverterParameter=ThreeLine}" />
                                 </StackPanel>
+
+                                <!-- Row Hover Quick-Actions Overlay -->
+                                <Border Grid.Column="1"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Background="{DynamicResource LM.Brush.ReadingPaneBackground}"
+                                        BorderBrush="{DynamicResource LM.Brush.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="{DynamicResource LM.Radius.Small}"
+                                        Padding="2,1">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                                                        <Condition Binding="{Binding DataContext.ShowHoverActions, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource LM.Button.Ghost}" Padding="4,2" ToolTip="Toggle Read"
+                                                Command="{Binding DataContext.ToggleReadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <ui:SymbolIcon Symbol="MailRead16" FontSize="12" />
+                                        </Button>
+                                        <Button Style="{StaticResource LM.Button.Ghost}" Padding="4,2" ToolTip="Flag"
+                                                Command="{Binding DataContext.ToggleFlagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <ui:SymbolIcon Symbol="Flag16" FontSize="12" />
+                                        </Button>
+                                        <Button Style="{StaticResource LM.Button.Ghost}" Padding="4,2" ToolTip="Snooze until tomorrow 09:00"
+                                                Command="{Binding DataContext.SnoozeMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <ui:SymbolIcon Symbol="Clock16" FontSize="12" />
+                                        </Button>
+                                        <Button Style="{StaticResource LM.Button.Ghost}" Padding="4,2" ToolTip="Archive"
+                                                Command="{Binding DataContext.ArchiveMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <ui:SymbolIcon Symbol="Archive16" FontSize="12" />
+                                        </Button>
+                                        <Button Style="{StaticResource LM.Button.Ghost}" Padding="4,2" ToolTip="Delete"
+                                                Command="{Binding DataContext.DeleteMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <ui:SymbolIcon Symbol="Delete16" FontSize="12" />
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -365,6 +455,12 @@
                                         <ui:SymbolIcon Symbol="Flag20" FontSize="16" />
                                     </Button>
                                     <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Command="{Binding SnoozeMessageCommand}"
+                                            ToolTip="Snooze until tomorrow 09:00"
+                                            Margin="0,0,2,0">
+                                        <ui:SymbolIcon Symbol="Clock20" FontSize="16" />
+                                    </Button>
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
                                             Command="{Binding ArchiveMessageCommand}"
                                             ToolTip="Archive"
                                             Margin="0,0,2,0">
@@ -476,50 +572,93 @@
                         </Grid>
                     </Border>
 
-                    <!-- Privacy Shield Banner -->
-                    <Border Grid.Row="1"
-                            Margin="14,10,14,0"
-                            Padding="12,8"
-                            CornerRadius="{DynamicResource LM.Radius.Small}"
-                            Background="{DynamicResource LM.Brush.CardBackground}"
-                            BorderBrush="{DynamicResource LM.Brush.Accent}"
-                            BorderThickness="1"
-                            Visibility="{Binding SelectedMessage.HasRemoteImages, Converter={StaticResource BoolToVis}}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ui:SymbolIcon Symbol="ShieldCheckmark20"
-                                           FontSize="17"
-                                           Foreground="{DynamicResource LM.Brush.Accent}"
-                                           Margin="0,0,10,0"
-                                           VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1"
-                                       Text="Remote images &amp; 1×1 tracking pixels were blocked for your privacy."
-                                       FontFamily="{DynamicResource LM.Font.UiFamily}"
-                                       FontSize="12"
-                                       Foreground="{DynamicResource LM.Brush.TextPrimary}"
-                                       VerticalAlignment="Center"
-                                       TextWrapping="Wrap" />
-                            <StackPanel Grid.Column="2"
-                                        Orientation="Horizontal"
-                                        Visibility="{Binding RemoteImagesAllowedForSelected, Converter={StaticResource InvBoolToVis}}">
-                                <Button Style="{StaticResource LM.Button.Subtle}"
-                                        Content="Load once"
-                                        Padding="10,4"
-                                        FontSize="12"
-                                        Margin="0,0,6,0"
-                                        Command="{Binding AllowRemoteImagesOnceCommand}" />
-                                <Button Style="{StaticResource LM.Button.Ghost}"
-                                        Content="Always trust sender"
-                                        Padding="8,4"
-                                        FontSize="12"
-                                        Command="{Binding AlwaysTrustSenderCommand}" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                    <!-- Privacy Shield Banner & Thread Switcher -->
+                    <StackPanel Grid.Row="1">
+                        <!-- Conversation Thread Timeline Strip -->
+                        <Border Margin="14,10,14,0"
+                                Padding="10,6"
+                                CornerRadius="{DynamicResource LM.Radius.Small}"
+                                Background="{DynamicResource LM.Brush.CardBackground}"
+                                BorderBrush="{DynamicResource LM.Brush.Border}"
+                                BorderThickness="1"
+                                Visibility="{Binding HasMultipleThreadMessages, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left"
+                                           Text="Thread:"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource LM.Brush.TextSecondary}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0" />
+                                <ItemsControl ItemsSource="{Binding SelectedThreadMessages}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource LM.Button.Subtle}"
+                                                    Command="{Binding DataContext.SelectThreadMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Padding="8,2"
+                                                    Margin="0,0,6,2">
+                                                <TextBlock FontSize="11.5">
+                                                    <Run Text="{Binding SenderName}" FontWeight="SemiBold" />
+                                                    <Run Text=" · " Foreground="{DynamicResource LM.Brush.TextSecondary}" />
+                                                    <Run Text="{Binding ReceivedAt, Converter={StaticResource RelativeTime}}" Foreground="{DynamicResource LM.Brush.TextSecondary}" />
+                                                </TextBlock>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Privacy Shield Banner -->
+                        <Border Margin="14,10,14,0"
+                                Padding="12,8"
+                                CornerRadius="{DynamicResource LM.Radius.Small}"
+                                Background="{DynamicResource LM.Brush.CardBackground}"
+                                BorderBrush="{DynamicResource LM.Brush.Accent}"
+                                BorderThickness="1"
+                                Visibility="{Binding SelectedMessage.HasRemoteImages, Converter={StaticResource BoolToVis}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Symbol="ShieldCheckmark20"
+                                               FontSize="17"
+                                               Foreground="{DynamicResource LM.Brush.Accent}"
+                                               Margin="0,0,10,0"
+                                               VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="Remote images &amp; 1×1 tracking pixels were blocked for your privacy."
+                                           FontFamily="{DynamicResource LM.Font.UiFamily}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource LM.Brush.TextPrimary}"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap" />
+                                <StackPanel Grid.Column="2"
+                                            Orientation="Horizontal"
+                                            Visibility="{Binding RemoteImagesAllowedForSelected, Converter={StaticResource InvBoolToVis}}">
+                                    <Button Style="{StaticResource LM.Button.Subtle}"
+                                            Content="Load once"
+                                            Padding="10,4"
+                                            FontSize="12"
+                                            Margin="0,0,6,0"
+                                            Command="{Binding AllowRemoteImagesOnceCommand}" />
+                                    <Button Style="{StaticResource LM.Button.Ghost}"
+                                            Content="Always trust sender"
+                                            Padding="8,4"
+                                            FontSize="12"
+                                            Command="{Binding AlwaysTrustSenderCommand}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
 
                     <!-- Hybrid Native WPF / Lazy Sandboxed WebView2 Reader -->
                     <Grid Grid.Row="2">

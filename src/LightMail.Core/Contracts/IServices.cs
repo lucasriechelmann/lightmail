@@ -56,9 +56,14 @@ public interface IMailStore
         CancellationToken ct = default);
 
     Task UpdateMessageFlagsAsync(string messageId, bool isUnread, bool isFlagged, CancellationToken ct = default);
+    Task SnoozeMessageAsync(string messageId, DateTimeOffset? snoozeUntilUtc, CancellationToken ct = default);
     Task MoveMessageToFolderAsync(string messageId, string targetFolderId, string targetRemoteFolderName, CancellationToken ct = default);
     Task DeleteMessageAsync(string messageId, CancellationToken ct = default);
     Task<int> GetTotalMessageCountAsync(CancellationToken ct = default);
+
+    Task<IReadOnlyList<MailDraftEntity>> GetDraftsAsync(CancellationToken ct = default);
+    Task UpsertDraftAsync(MailDraftEntity draft, CancellationToken ct = default);
+    Task DeleteDraftAsync(string draftId, CancellationToken ct = default);
 
     Task<bool> IsSenderTrustedAsync(string senderEmail, CancellationToken ct = default);
     Task TrustSenderAsync(string senderEmail, CancellationToken ct = default);
@@ -105,4 +110,17 @@ public interface IImapIdleService : IAsyncDisposable
     Task StartAsync(CancellationToken ct = default);
     Task StopAsync();
     Task RestartAsync(CancellationToken ct = default);
+}
+
+public sealed record CloudSyncResult(
+    bool Success,
+    int EventsSynced,
+    int ContactsSynced,
+    string Message);
+
+public interface ICloudCalendarContactsSyncService
+{
+    Task<CloudSyncResult> SyncAllOAuthAccountsAsync(CancellationToken ct = default);
+    Task<CloudSyncResult> SyncCalDavAsync(string calDavUrl, string username, string password, CancellationToken ct = default);
+    Task<CloudSyncResult> SyncCardDavAsync(string cardDavUrl, string username, string password, CancellationToken ct = default);
 }

@@ -24,6 +24,7 @@ public sealed partial class CalendarDayCell : ObservableObject
 public sealed partial class CalendarViewModel : ObservableObject
 {
     private readonly IMailStore _mailStore;
+    private readonly ICloudCalendarContactsSyncService _cloudSync;
     private List<CalendarEventEntity> _monthEvents = [];
 
     public ObservableCollection<CalendarDayCell> MonthCells { get; } = [];
@@ -49,9 +50,19 @@ public sealed partial class CalendarViewModel : ObservableObject
     [ObservableProperty] private CalendarRsvpStatus _rsvpStatus = CalendarRsvpStatus.Accepted;
     [ObservableProperty] private string _statusMessage = string.Empty;
 
-    public CalendarViewModel(IMailStore mailStore)
+    public CalendarViewModel(IMailStore mailStore, ICloudCalendarContactsSyncService cloudSync)
     {
         _mailStore = mailStore;
+        _cloudSync = cloudSync;
+    }
+
+    [RelayCommand]
+    private async Task SyncCloudCalendarAsync()
+    {
+        StatusMessage = "Syncing cloud calendars (Google / Microsoft Graph)...";
+        var result = await _cloudSync.SyncAllOAuthAccountsAsync();
+        await RefreshMonthAsync();
+        StatusMessage = result.Message;
     }
 
     public async Task InitializeAsync()

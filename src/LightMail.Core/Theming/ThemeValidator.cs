@@ -96,6 +96,15 @@ public static partial class ThemeValidator
         }
 
         normalized.Backdrop.TintOpacity = ClampWithWarning(normalized.Backdrop.TintOpacity, 0.0, 1.0, "backdrop.tintOpacity", warnings);
+        normalized.Backdrop.GradientAngle = ClampWithWarning(normalized.Backdrop.GradientAngle, 0.0, 360.0, "backdrop.gradientAngle", warnings);
+        normalized.Backdrop.WallpaperBlurRadius = ClampWithWarning(normalized.Backdrop.WallpaperBlurRadius, 0.0, 40.0, "backdrop.wallpaperBlurRadius", warnings);
+        normalized.Backdrop.WallpaperDimOpacity = ClampWithWarning(normalized.Backdrop.WallpaperDimOpacity, 0.0, 0.95, "backdrop.wallpaperDimOpacity", warnings);
+        if (!IsValidHexColor(normalized.Backdrop.GradientStartHex)) normalized.Backdrop.GradientStartHex = "#1E293B";
+        if (!IsValidHexColor(normalized.Backdrop.GradientEndHex)) normalized.Backdrop.GradientEndHex = "#0F172A";
+        normalized.Backdrop.WallpaperImagePath = (normalized.Backdrop.WallpaperImagePath ?? string.Empty).Trim();
+        normalized.Chrome.CustomAppTitle = string.IsNullOrWhiteSpace(normalized.Chrome.CustomAppTitle)
+            ? "LightMail"
+            : normalized.Chrome.CustomAppTitle.Trim();
         normalized.Typography.UiScale = ClampWithWarning(normalized.Typography.UiScale, 0.85, 1.30, "typography.uiScale", warnings);
         normalized.Typography.ReaderFontSize = ClampWithWarning(normalized.Typography.ReaderFontSize, 11.0, 24.0, "typography.readerFontSize", warnings);
         normalized.Geometry.CornerRadius = ClampWithWarning(normalized.Geometry.CornerRadius, 0.0, 16.0, "geometry.cornerRadius", warnings);

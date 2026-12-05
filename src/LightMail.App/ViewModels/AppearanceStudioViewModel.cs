@@ -55,7 +55,14 @@ public sealed partial class AppearanceStudioViewModel : ObservableObject
     // Base & Backdrop
     [ObservableProperty] private BaseThemeMode _baseTheme = BaseThemeMode.Dark;
     [ObservableProperty] private BackdropMaterial _backdropMaterial = BackdropMaterial.Mica;
-    [ObservableProperty] private double _tintOpacity = 0.85;
+    [ObservableProperty] private double _tintOpacity = 0.0;
+    [ObservableProperty] private bool _useGradientBackground;
+    [ObservableProperty] private string _gradientStartHex = "#1E293B";
+    [ObservableProperty] private string _gradientEndHex = "#0F172A";
+    [ObservableProperty] private double _gradientAngle = 135.0;
+    [ObservableProperty] private string _wallpaperImagePath = string.Empty;
+    [ObservableProperty] private double _wallpaperBlurRadius = 12.0;
+    [ObservableProperty] private double _wallpaperDimOpacity = 0.35;
 
     // Palette
     [ObservableProperty] private bool _useSystemAccent;
@@ -86,6 +93,7 @@ public sealed partial class AppearanceStudioViewModel : ObservableObject
     // Custom Window Header / Chrome
     [ObservableProperty] private bool _hideNativeTitleBar = true;
     [ObservableProperty] private double _titleBarHeight = 40.0;
+    [ObservableProperty] private string _customAppTitle = "LightMail";
     [ObservableProperty] private WindowControlsStyle _windowControlsStyle = WindowControlsStyle.Windows11;
     [ObservableProperty] private WindowControlsPosition _windowControlsPosition = WindowControlsPosition.Right;
     [ObservableProperty] private bool _showAppIcon = true;
@@ -148,6 +156,13 @@ public sealed partial class AppearanceStudioViewModel : ObservableObject
             BaseTheme = theme.BaseTheme;
             BackdropMaterial = theme.Backdrop.Material;
             TintOpacity = theme.Backdrop.TintOpacity;
+            UseGradientBackground = theme.Backdrop.UseGradientBackground;
+            GradientStartHex = theme.Backdrop.GradientStartHex;
+            GradientEndHex = theme.Backdrop.GradientEndHex;
+            GradientAngle = theme.Backdrop.GradientAngle;
+            WallpaperImagePath = theme.Backdrop.WallpaperImagePath;
+            WallpaperBlurRadius = theme.Backdrop.WallpaperBlurRadius;
+            WallpaperDimOpacity = theme.Backdrop.WallpaperDimOpacity;
 
             UseSystemAccent = theme.Palette.UseSystemAccent;
             AccentHex = theme.Palette.Accent;
@@ -176,6 +191,7 @@ public sealed partial class AppearanceStudioViewModel : ObservableObject
 
             HideNativeTitleBar = theme.Chrome.HideNativeTitleBar;
             TitleBarHeight = theme.Chrome.TitleBarHeight;
+            CustomAppTitle = theme.Chrome.CustomAppTitle;
             WindowControlsStyle = theme.Chrome.WindowControlsStyle;
             WindowControlsPosition = theme.Chrome.WindowControlsPosition;
             ShowAppIcon = theme.Chrome.ShowAppIcon;
@@ -216,7 +232,14 @@ public sealed partial class AppearanceStudioViewModel : ObservableObject
         Backdrop = new BackdropSettings
         {
             Material = BackdropMaterial,
-            TintOpacity = TintOpacity
+            TintOpacity = TintOpacity,
+            UseGradientBackground = UseGradientBackground,
+            GradientStartHex = GradientStartHex,
+            GradientEndHex = GradientEndHex,
+            GradientAngle = GradientAngle,
+            WallpaperImagePath = WallpaperImagePath,
+            WallpaperBlurRadius = WallpaperBlurRadius,
+            WallpaperDimOpacity = WallpaperDimOpacity
         },
         Palette = new ThemePalette
         {
@@ -253,6 +276,7 @@ public sealed partial class AppearanceStudioViewModel : ObservableObject
         {
             HideNativeTitleBar = HideNativeTitleBar,
             TitleBarHeight = TitleBarHeight,
+            CustomAppTitle = CustomAppTitle,
             WindowControlsStyle = WindowControlsStyle,
             WindowControlsPosition = WindowControlsPosition,
             ShowAppIcon = ShowAppIcon,
@@ -294,6 +318,14 @@ public sealed partial class AppearanceStudioViewModel : ObservableObject
     partial void OnBaseThemeChanged(BaseThemeMode value) => ApplyDraftLive();
     partial void OnBackdropMaterialChanged(BackdropMaterial value) => ApplyDraftLive();
     partial void OnTintOpacityChanged(double value) => ApplyDraftLive();
+    partial void OnUseGradientBackgroundChanged(bool value) => ApplyDraftLive();
+    partial void OnGradientStartHexChanged(string value) => ApplyDraftLive();
+    partial void OnGradientEndHexChanged(string value) => ApplyDraftLive();
+    partial void OnGradientAngleChanged(double value) => ApplyDraftLive();
+    partial void OnWallpaperImagePathChanged(string value) => ApplyDraftLive();
+    partial void OnWallpaperBlurRadiusChanged(double value) => ApplyDraftLive();
+    partial void OnWallpaperDimOpacityChanged(double value) => ApplyDraftLive();
+    partial void OnCustomAppTitleChanged(string value) => ApplyDraftLive();
     partial void OnUseSystemAccentChanged(bool value) => ApplyDraftLive();
     partial void OnAccentHexChanged(string value) => ApplyDraftLive();
     partial void OnWindowBackgroundHexChanged(string value) => ApplyDraftLive();
@@ -486,6 +518,29 @@ public sealed partial class AppearanceStudioViewModel : ObservableObject
         await _themeService.SaveUserThemeAsync(result.Theme);
         await RefreshSavedUserThemesAsync();
         SetStatus($"Imported shared theme \"{result.Theme.Metadata.Name}\"!", isError: false);
+    }
+
+    [RelayCommand]
+    private void BrowseWallpaper()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose Background Wallpaper Image",
+            Filter = "Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.png;*.jpg;*.jpeg;*.webp;*.bmp|All Files (*.*)|*.*"
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            WallpaperImagePath = dialog.FileName;
+            SetStatus($"Applied wallpaper: {Path.GetFileName(dialog.FileName)}.", isError: false);
+        }
+    }
+
+    [RelayCommand]
+    private void ClearWallpaper()
+    {
+        WallpaperImagePath = string.Empty;
+        SetStatus("Cleared background wallpaper.", isError: false);
     }
 
     [RelayCommand]

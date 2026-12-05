@@ -112,6 +112,7 @@ public sealed class SqliteMailStore : IMailStore
                     HasRemoteImages INTEGER NOT NULL DEFAULT 0,
                     HasComplexHtml INTEGER NOT NULL DEFAULT 0,
                     ThreadCount INTEGER NOT NULL DEFAULT 1,
+                    SnoozedUntilUtc TEXT NULL,
                     FOREIGN KEY (AccountId) REFERENCES Accounts(Id) ON DELETE CASCADE,
                     FOREIGN KEY (FolderId) REFERENCES Folders(Id) ON DELETE CASCADE
                 );
@@ -195,7 +196,24 @@ public sealed class SqliteMailStore : IMailStore
                 );
 
                 CREATE INDEX IF NOT EXISTS IX_CalendarEvents_StartUtc ON CalendarEvents(StartUtc);
+
+                CREATE TABLE IF NOT EXISTS Drafts (
+                    Id TEXT PRIMARY KEY,
+                    AccountId TEXT NOT NULL DEFAULT '',
+                    ToText TEXT NOT NULL DEFAULT '',
+                    CcText TEXT NOT NULL DEFAULT '',
+                    Subject TEXT NOT NULL DEFAULT '',
+                    BodyText TEXT NOT NULL DEFAULT '',
+                    UpdatedAtUtc TEXT NOT NULL
+                );
                 """);
+
+            // Safe forward migration for existing LightMail databases created before v1.1
+            var msgColumns = (await conn.QueryAsync<string>("SELECT name FROM pragma_table_info('Messages');")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (!msgColumns.Contains("SnoozedUntilUtc"))
+            {
+                await conn.ExecuteAsync("ALTER TABLE Messages ADD COLUMN SnoozedUntilUtc TEXT NULL;");
+            }
 
             _initialized = true;
         }
@@ -457,10 +475,18 @@ public sealed class SqliteMailStore : IMailStore
             sql.AppendLine("SELECT m.* FROM Messages m");
         }
 
+        var nowUtcIso = DateTimeOffset.UtcNow.ToString("O");
         if (virtualKind == FolderKind.UnifiedInbox)
         {
             sql.AppendLine("INNER JOIN Folders fl ON fl.Id = m.FolderId");
             where.Add("fl.Kind = 'Inbox'");
+            where.Add("(m.SnoozedUntilUtc IS NULL OR m.SnoozedUntilUtc <= @NowUtc)");
+            parameters.Add("NowUtc", nowUtcIso);
+        }
+        else if (virtualKind == FolderKind.Snoozed)
+        {
+            where.Add("m.SnoozedUntilUtc IS NOT NULL AND m.SnoozedUntilUtc > @NowUtc");
+            parameters.Add("NowUtc", nowUtcIso);
         }
         else if (virtualKind == FolderKind.Unread)
         {
@@ -519,6 +545,65 @@ public sealed class SqliteMailStore : IMailStore
         await conn.ExecuteAsync(
             "UPDATE Messages SET IsUnread = @IsUnread, IsFlagged = @IsFlagged WHERE Id = @Id;",
             new { Id = messageId, IsUnread = isUnread ? 1 : 0, IsFlagged = isFlagged ? 1 : 0 });
+    }
+
+    public async Task SnoozeMessageAsync(string messageId, DateTimeOffset? snoozeUntilUtc, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync(
+            "UPDATE Messages SET SnoozedUntilUtc = @SnoozedUntilUtc WHERE Id = @Id;",
+            new { Id = messageId, SnoozedUntilUtc = snoozeUntilUtc?.UtcDateTime.ToString("O") });
+    }
+
+    public async Task<IReadOnlyList<MailDraftEntity>> GetDraftsAsync(CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        var rows = await conn.QueryAsync<DraftRow>("SELECT * FROM Drafts ORDER BY UpdatedAtUtc DESC;");
+        return rows.Select(r => new MailDraftEntity
+        {
+            Id = r.Id,
+            AccountId = r.AccountId,
+            ToText = r.ToText,
+            CcText = r.CcText,
+            Subject = r.Subject,
+            BodyText = r.BodyText,
+            UpdatedAtUtc = DateTimeOffset.TryParse(r.UpdatedAtUtc, out var dt) ? dt : DateTimeOffset.UtcNow
+        }).ToList();
+    }
+
+    public async Task UpsertDraftAsync(MailDraftEntity draft, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync("""
+            INSERT INTO Drafts (Id, AccountId, ToText, CcText, Subject, BodyText, UpdatedAtUtc)
+            VALUES (@Id, @AccountId, @ToText, @CcText, @Subject, @BodyText, @UpdatedAtUtc)
+            ON CONFLICT(Id) DO UPDATE SET
+                AccountId = excluded.AccountId,
+                ToText = excluded.ToText,
+                CcText = excluded.CcText,
+                Subject = excluded.Subject,
+                BodyText = excluded.BodyText,
+                UpdatedAtUtc = excluded.UpdatedAtUtc;
+            """, new
+        {
+            draft.Id,
+            draft.AccountId,
+            draft.ToText,
+            draft.CcText,
+            draft.Subject,
+            draft.BodyText,
+            UpdatedAtUtc = DateTimeOffset.UtcNow.ToString("O")
+        });
+    }
+
+    public async Task DeleteDraftAsync(string draftId, CancellationToken ct = default)
+    {
+        await InitializeAsync(ct);
+        await using var conn = await OpenConnectionAsync(ct);
+        await conn.ExecuteAsync("DELETE FROM Drafts WHERE Id = @Id;", new { Id = draftId });
     }
 
     public async Task MoveMessageToFolderAsync(string messageId, string targetFolderId, string targetRemoteFolderName, CancellationToken ct = default)
@@ -853,7 +938,8 @@ public sealed class SqliteMailStore : IMailStore
             r.ThreadCount,
             (uint)r.RemoteUid,
             r.RemoteFolderName,
-            r.MessageIdHeader);
+            r.MessageIdHeader,
+            DateTimeOffset.TryParse(r.SnoozedUntilUtc, out var snz) ? snz : null);
     }
 
     private sealed class AccountRow
@@ -911,6 +997,18 @@ public sealed class SqliteMailStore : IMailStore
         public int HasRemoteImages { get; set; }
         public int HasComplexHtml { get; set; }
         public int ThreadCount { get; set; }
+        public string? SnoozedUntilUtc { get; set; }
+    }
+
+    private sealed class DraftRow
+    {
+        public string Id { get; set; } = string.Empty;
+        public string AccountId { get; set; } = string.Empty;
+        public string ToText { get; set; } = string.Empty;
+        public string CcText { get; set; } = string.Empty;
+        public string Subject { get; set; } = string.Empty;
+        public string BodyText { get; set; } = string.Empty;
+        public string UpdatedAtUtc { get; set; } = string.Empty;
     }
 
     private static ContactEntity MapContact(ContactRow r) => new()

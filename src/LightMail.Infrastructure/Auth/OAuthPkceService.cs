@@ -231,7 +231,7 @@ public sealed class OAuthPkceService : IOAuthService
         {
             MailProviderType.GmailOAuth2 => (
                 "https://accounts.google.com/o/oauth2/v2/auth",
-                "https://mail.google.com/ email profile",
+                "https://mail.google.com/ https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/contacts.readonly email profile",
                 new Dictionary<string, string>
                 {
                     ["access_type"] = "offline",
@@ -239,7 +239,7 @@ public sealed class OAuthPkceService : IOAuthService
                 }),
             MailProviderType.Microsoft365OAuth2 => (
                 $"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize",
-                "offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send",
+                "offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Contacts.ReadWrite",
                 new Dictionary<string, string>
                 {
                     ["prompt"] = "select_account"

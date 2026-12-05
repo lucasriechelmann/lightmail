@@ -4,6 +4,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Shell;
 using CommunityToolkit.Mvvm.Messaging;
 using LightMail.App.Services;
@@ -24,19 +27,22 @@ public partial class MainWindow : FluentWindow, IRecipient<ThemeAppliedMessage>
     private readonly ThemeRuntimeEngine _themeEngine;
     private readonly TrayNotificationService _trayService;
     private readonly IImapIdleService _idleService;
+    private readonly DiagnosticsService _diagnostics;
     private HwndSource? _hwndSource;
 
     public MainWindow(
         MainWindowViewModel viewModel,
         ThemeRuntimeEngine themeEngine,
         TrayNotificationService trayService,
-        IImapIdleService idleService)
+        IImapIdleService idleService,
+        DiagnosticsService diagnostics)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _themeEngine = themeEngine;
         _trayService = trayService;
         _idleService = idleService;
+        _diagnostics = diagnostics;
         DataContext = _viewModel;
 
         WeakReferenceMessenger.Default.Register(this);
@@ -63,6 +69,7 @@ public partial class MainWindow : FluentWindow, IRecipient<ThemeAppliedMessage>
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _diagnostics.MarkStartupCompleted();
         _themeEngine.AttachWindow(this);
         await _viewModel.InitializeAsync();
         await _idleService.StartAsync();
@@ -94,6 +101,7 @@ public partial class MainWindow : FluentWindow, IRecipient<ThemeAppliedMessage>
     {
         var theme = message.Value;
         AppTitleBar.ApplyTheme(theme);
+        ApplyCustomBackdropLayers(theme.Backdrop);
         SidebarColumn.Width = theme.Layout.SidebarMode == SidebarMode.CompactRail
             ? new GridLength(60)
             : new GridLength(236);
@@ -112,6 +120,66 @@ public partial class MainWindow : FluentWindow, IRecipient<ThemeAppliedMessage>
         else
         {
             WindowChrome.SetWindowChrome(this, null);
+        }
+    }
+
+    private void ApplyCustomBackdropLayers(BackdropSettings backdrop)
+    {
+        // Gradient Layer
+        if (backdrop.UseGradientBackground &&
+            ColorMath.TryParseHex(backdrop.GradientStartHex, out var g1) &&
+            ColorMath.TryParseHex(backdrop.GradientEndHex, out var g2))
+        {
+            var rad = backdrop.GradientAngle * Math.PI / 180.0;
+            var dx = Math.Cos(rad) * 0.5;
+            var dy = Math.Sin(rad) * 0.5;
+            GradientBackdropLayer.Background = new LinearGradientBrush(
+                Color.FromArgb(g1.A, g1.R, g1.G, g1.B),
+                Color.FromArgb(g2.A, g2.R, g2.G, g2.B),
+                new Point(0.5 - dx, 0.5 - dy),
+                new Point(0.5 + dx, 0.5 + dy));
+            GradientBackdropLayer.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            GradientBackdropLayer.Visibility = Visibility.Collapsed;
+        }
+
+        // Wallpaper Image + Blur + Dim Layer
+        if (!string.IsNullOrWhiteSpace(backdrop.WallpaperImagePath) && File.Exists(backdrop.WallpaperImagePath))
+        {
+            try
+            {
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.UriSource = new Uri(backdrop.WallpaperImagePath, UriKind.Absolute);
+                bitmap.EndInit();
+                bitmap.Freeze();
+
+                WallpaperImageLayer.Source = bitmap;
+                WallpaperImageLayer.Effect = backdrop.WallpaperBlurRadius > 0.5
+                    ? new BlurEffect { Radius = backdrop.WallpaperBlurRadius, RenderingBias = RenderingBias.Performance }
+                    : null;
+                WallpaperImageLayer.Visibility = Visibility.Visible;
+
+                WallpaperDimLayer.Opacity = backdrop.WallpaperDimOpacity;
+                WallpaperDimLayer.Visibility = Visibility.Visible;
+            }
+            catch
+            {
+                WallpaperImageLayer.Visibility = Visibility.Collapsed;
+                WallpaperDimLayer.Visibility = Visibility.Collapsed;
+            }
+        }
+        else
+        {
+            WallpaperImageLayer.Source = null;
+            WallpaperImageLayer.Visibility = Visibility.Collapsed;
+            WallpaperDimLayer.Visibility = backdrop.UseGradientBackground && backdrop.WallpaperDimOpacity > 0.01
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            WallpaperDimLayer.Opacity = backdrop.WallpaperDimOpacity;
         }
     }
 

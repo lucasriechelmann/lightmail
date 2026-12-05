@@ -3,6 +3,7 @@ using LightMail.App.Services;
 using LightMail.App.ViewModels;
 using LightMail.Core.Contracts;
 using LightMail.Infrastructure.Auth;
+using LightMail.Infrastructure.Calendar;
 using LightMail.Infrastructure.Mail;
 using LightMail.Infrastructure.SampleData;
 using LightMail.Infrastructure.Security;
@@ -34,11 +35,14 @@ public partial class App : Application
         services.AddSingleton<MailKitSyncService>();
         services.AddSingleton<IMailSyncService>(sp => sp.GetRequiredService<MailKitSyncService>());
         services.AddSingleton<IImapIdleService, ImapIdleMonitorService>();
+        services.AddSingleton<ICloudCalendarContactsSyncService, CloudCalendarContactsSyncService>();
 
         // App Runtime Services
         services.AddSingleton<ThemeRuntimeEngine>();
         services.AddSingleton<IComposeWindowService, ComposeWindowService>();
         services.AddSingleton<TrayNotificationService>();
+        services.AddSingleton<WindowsStartupService>();
+        services.AddSingleton<DiagnosticsService>();
 
         // ViewModels
         services.AddTransient<ComposeViewModel>();
@@ -59,7 +63,16 @@ public partial class App : Application
         base.OnStartup(e);
         var mainWindow = Services.GetRequiredService<MainWindow>();
         MainWindow = mainWindow;
-        mainWindow.Show();
+
+        var startMinimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+        if (startMinimized)
+        {
+            Services.GetRequiredService<TrayNotificationService>().HideToTray();
+        }
+        else
+        {
+            mainWindow.Show();
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

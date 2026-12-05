@@ -20,6 +20,8 @@ public sealed partial class AccountsViewModel : ObservableObject
     private readonly IOAuthService _oauthService;
     private readonly IImapIdleService _idleService;
     private readonly TrayNotificationService _trayService;
+    private readonly WindowsStartupService _startupService;
+    private readonly DiagnosticsService _diagnostics;
 
     public ObservableCollection<AccountEntity> Accounts { get; } = [];
     public ObservableCollection<MailFilterRule> FilterRules { get; } = [];
@@ -48,9 +50,11 @@ public sealed partial class AccountsViewModel : ObservableObject
     [ObservableProperty] private string _oauthClientSecret = string.Empty;
     [ObservableProperty] private string _oauthTenantId = "common";
 
-    // Tray & Background Push state
+    // Tray, Auto-Start & Diagnostics state
     [ObservableProperty] private bool _minimizeToTrayOnClose = true;
+    [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private int _activeIdleConnections;
+    [ObservableProperty] private string _diagnosticsSummary = string.Empty;
 
     // Default Email Signature & Local Filter Rule editor
     [ObservableProperty] private string _defaultSignature = string.Empty;
@@ -70,7 +74,9 @@ public sealed partial class AccountsViewModel : ObservableObject
         ISecretProtector secretProtector,
         IOAuthService oauthService,
         IImapIdleService idleService,
-        TrayNotificationService trayService)
+        TrayNotificationService trayService,
+        WindowsStartupService startupService,
+        DiagnosticsService diagnostics)
     {
         _mailStore = mailStore;
         _syncService = syncService;
@@ -78,7 +84,10 @@ public sealed partial class AccountsViewModel : ObservableObject
         _oauthService = oauthService;
         _idleService = idleService;
         _trayService = trayService;
+        _startupService = startupService;
+        _diagnostics = diagnostics;
 
+        _startWithWindows = _startupService.IsStartWithWindowsEnabled();
         ProviderPresets = _syncService.GetProviderPresets();
         SelectedPreset = ProviderPresets.FirstOrDefault();
     }
@@ -86,6 +95,18 @@ public sealed partial class AccountsViewModel : ObservableObject
     partial void OnMinimizeToTrayOnCloseChanged(bool value)
     {
         _trayService.MinimizeToTrayOnClose = value;
+    }
+
+    partial void OnStartWithWindowsChanged(bool value)
+    {
+        if (_startupService.SetStartWithWindows(value))
+        {
+            SetStatus(value ? "Enabled Start with Windows (minimized to tray)." : "Disabled Start with Windows.", isError: false);
+        }
+        else
+        {
+            SetStatus("Could not update Windows Startup registry entry.", isError: true);
+        }
     }
 
     partial void OnSelectedPresetChanged(ProviderPreset? value)
@@ -125,6 +146,7 @@ public sealed partial class AccountsViewModel : ObservableObject
 
         CachedMessageCount = await _mailStore.GetTotalMessageCountAsync();
         ActiveIdleConnections = _idleService.ActiveConnectionCount;
+        RefreshDiagnostics();
         DefaultSignature = await _mailStore.GetSignatureAsync("default");
 
         var rules = await _mailStore.GetRulesAsync();
@@ -343,7 +365,15 @@ public sealed partial class AccountsViewModel : ObservableObject
     private void ReclaimMemoryNow()
     {
         _trayService.ReclaimIdleMemoryNow();
+        RefreshDiagnostics();
         SetStatus("Unloaded idle WebView2 instance and reclaimed memory.", isError: false);
+    }
+
+    [RelayCommand]
+    private void RefreshDiagnostics()
+    {
+        var snap = _diagnostics.CaptureSnapshot();
+        DiagnosticsSummary = $"Startup: {snap.StartupElapsedMs} ms  ·  RAM (Working Set): {snap.WorkingSetMb:F1} MB  ·  Managed Heap: {snap.ManagedHeapMb:F1} MB  ·  SQLite DB: {snap.DatabaseSizeMb:F2} MB";
     }
 
     [RelayCommand]

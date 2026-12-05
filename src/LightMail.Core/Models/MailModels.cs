@@ -22,6 +22,7 @@ public enum FolderKind
     Inbox,
     Unread,
     Flagged,
+    Snoozed,
     Sent,
     Drafts,
     Archive,
@@ -106,7 +107,8 @@ public sealed record MailMessageItem(
     int ThreadCount = 1,
     uint RemoteUid = 0,
     string RemoteFolderName = "",
-    string MessageIdHeader = "")
+    string MessageIdHeader = "",
+    DateTimeOffset? SnoozedUntilUtc = null)
 {
     public string SenderInitials
     {
@@ -142,6 +144,17 @@ public sealed record ConnectionTestResult(
     bool Success,
     string Message,
     int FolderCount = 0);
+
+public sealed class MailDraftEntity
+{
+    public string Id { get; set; } = $"drf-{Guid.NewGuid():N}"[..12];
+    public string AccountId { get; set; } = string.Empty;
+    public string ToText { get; set; } = string.Empty;
+    public string CcText { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string BodyText { get; set; } = string.Empty;
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
 
 public sealed record SyncProgressReport(
     string AccountId,

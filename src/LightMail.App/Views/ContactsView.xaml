@@ -58,15 +58,22 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource LM.Brush.TextPrimary}"
                                        VerticalAlignment="Center" />
-                            <Button HorizontalAlignment="Right"
-                                    Style="{StaticResource LM.Button.Accent}"
-                                    Command="{Binding NewContactCommand}"
-                                    Padding="10,4">
-                                <StackPanel Orientation="Horizontal">
-                                    <ui:SymbolIcon Symbol="PersonAdd20" FontSize="14" Margin="0,0,6,0" />
-                                    <TextBlock Text="New Contact" FontSize="12" />
-                                </StackPanel>
-                            </Button>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource LM.Button.Ghost}" Command="{Binding SyncCloudContactsCommand}" ToolTip="Sync Cloud Contacts" Padding="6,4" Margin="0,0,4,0">
+                                    <ui:SymbolIcon Symbol="CloudSync20" FontSize="15" />
+                                </Button>
+                                <Button Style="{StaticResource LM.Button.Ghost}" Command="{Binding ImportVCardCommand}" ToolTip="Import .vcf vCard" Padding="6,4" Margin="0,0,6,0">
+                                    <ui:SymbolIcon Symbol="ArrowImport20" FontSize="15" />
+                                </Button>
+                                <Button Style="{StaticResource LM.Button.Accent}"
+                                        Command="{Binding NewContactCommand}"
+                                        Padding="10,4">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="PersonAdd20" FontSize="14" Margin="0,0,6,0" />
+                                        <TextBlock Text="New" FontSize="12" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
                         </Grid>
 
                         <TextBox Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"

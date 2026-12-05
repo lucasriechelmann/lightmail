@@ -67,6 +67,12 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Style="{StaticResource LM.Button.Subtle}" Command="{Binding SyncCloudCalendarCommand}" Margin="0,0,6,0" ToolTip="Sync Google Calendar &amp; Microsoft Graph">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="CloudSync20" FontSize="14" Margin="0,0,6,0" />
+                                <TextBlock Text="Cloud Sync" FontSize="12" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LM.Button.Subtle}" Command="{Binding ImportIcsFileCommand}" Margin="0,0,6,0">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="ArrowImport20" FontSize="14" Margin="0,0,6,0" />

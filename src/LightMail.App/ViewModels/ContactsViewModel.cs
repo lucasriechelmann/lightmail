@@ -1,9 +1,12 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LightMail.App.Services;
+using LightMail.Core.Calendar;
 using LightMail.Core.Contracts;
 using LightMail.Core.Models;
+using Microsoft.Win32;
 
 namespace LightMail.App.ViewModels;
 
@@ -11,6 +14,7 @@ public sealed partial class ContactsViewModel : ObservableObject
 {
     private readonly IMailStore _mailStore;
     private readonly IComposeWindowService _composeWindowService;
+    private readonly ICloudCalendarContactsSyncService _cloudSync;
 
     public ObservableCollection<ContactEntity> Contacts { get; } = [];
 
@@ -30,10 +34,43 @@ public sealed partial class ContactsViewModel : ObservableObject
     [ObservableProperty] private bool _isFavorite;
     [ObservableProperty] private string _statusMessage = string.Empty;
 
-    public ContactsViewModel(IMailStore mailStore, IComposeWindowService composeWindowService)
+    public ContactsViewModel(
+        IMailStore mailStore,
+        IComposeWindowService composeWindowService,
+        ICloudCalendarContactsSyncService cloudSync)
     {
         _mailStore = mailStore;
         _composeWindowService = composeWindowService;
+        _cloudSync = cloudSync;
+    }
+
+    [RelayCommand]
+    private async Task SyncCloudContactsAsync()
+    {
+        StatusMessage = "Syncing contacts from Google People & Microsoft Graph...";
+        var result = await _cloudSync.SyncAllOAuthAccountsAsync();
+        await RefreshContactsAsync();
+        StatusMessage = result.Message;
+    }
+
+    [RelayCommand]
+    private async Task ImportVCardAsync()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Import vCard (.vcf) Contacts",
+            Filter = "vCard Files (*.vcf)|*.vcf|All Files (*.*)|*.*"
+        };
+
+        if (dialog.ShowDialog() != true) return;
+        var parsed = VCardParser.Parse(await File.ReadAllTextAsync(dialog.FileName));
+        foreach (var contact in parsed)
+        {
+            await _mailStore.UpsertContactAsync(contact);
+        }
+
+        await RefreshContactsAsync();
+        StatusMessage = $"Imported {parsed.Count} contact(s) from {Path.GetFileName(dialog.FileName)}.";
     }
 
     public async Task InitializeAsync()

@@ -24,6 +24,9 @@ public sealed partial class ComposeViewModel : ObservableObject
     private readonly IMailStore _mailStore;
     private readonly IMailSyncService _syncService;
     private string? _inReplyToMessageId;
+    private string _draftId = $"drf-{Guid.NewGuid():N}"[..12];
+    private bool _isInitializing = true;
+    private CancellationTokenSource? _autoSaveCts;
 
     public ObservableCollection<AccountEntity> Accounts { get; } = [];
     public ObservableCollection<AttachmentItem> Attachments { get; } = [];
@@ -51,74 +54,154 @@ public sealed partial class ComposeViewModel : ObservableObject
 
     public async Task InitializeAsync(ComposeMode mode, MailMessageItem? sourceMessage = null)
     {
-        _cachedContacts = await _mailStore.GetContactsAsync();
-        var accounts = await _mailStore.GetAccountsAsync();
-        Accounts.Clear();
-        foreach (var account in accounts)
+        _isInitializing = true;
+        try
         {
-            Accounts.Add(account);
+            _cachedContacts = await _mailStore.GetContactsAsync();
+            var accounts = await _mailStore.GetAccountsAsync();
+            Accounts.Clear();
+            foreach (var account in accounts)
+            {
+                Accounts.Add(account);
+            }
+
+            SelectedAccount = sourceMessage is not null
+                ? Accounts.FirstOrDefault(a => a.Id == sourceMessage.AccountId) ?? Accounts.FirstOrDefault()
+                : Accounts.FirstOrDefault();
+
+            var signature = await _mailStore.GetSignatureAsync(SelectedAccount?.Id ?? "default");
+            var signatureBlock = string.IsNullOrWhiteSpace(signature)
+                ? string.Empty
+                : $"\n\n--\n{signature.Trim()}";
+
+            if (sourceMessage is null || mode == ComposeMode.New)
+            {
+                WindowTitle = "New Message";
+                BodyText = signatureBlock;
+                return;
+            }
+
+            _inReplyToMessageId = mode is ComposeMode.Reply or ComposeMode.ReplyAll
+                ? sourceMessage.MessageIdHeader
+                : null;
+
+            var quoteHeader = $"{signatureBlock}\n\n---\nOn {sourceMessage.ReceivedAt.ToLocalTime():f}, {sourceMessage.SenderName} <{sourceMessage.SenderEmail}> wrote:\n";
+            var quotedBody = string.Join(
+                "\n",
+                (sourceMessage.PlainTextBody ?? string.Empty)
+                    .Replace("\r\n", "\n")
+                    .Split('\n')
+                    .Select(l => $"> {l}"));
+
+            switch (mode)
+            {
+                case ComposeMode.Reply:
+                    WindowTitle = $"Reply: {sourceMessage.Subject}";
+                    ToText = sourceMessage.SenderEmail;
+                    Subject = PrefixSubject(sourceMessage.Subject, "Re:");
+                    BodyText = quoteHeader + quotedBody;
+                    break;
+
+                case ComposeMode.ReplyAll:
+                    WindowTitle = $"Reply All: {sourceMessage.Subject}";
+                    ToText = sourceMessage.SenderEmail;
+                    var selfEmail = SelectedAccount?.EmailAddress;
+                    var ccOthers = sourceMessage.Recipients
+                        .Where(r => !string.Equals(r, sourceMessage.SenderEmail, StringComparison.OrdinalIgnoreCase) &&
+                                    !string.Equals(r, selfEmail, StringComparison.OrdinalIgnoreCase))
+                        .Distinct(StringComparer.OrdinalIgnoreCase);
+                    CcText = string.Join(", ", ccOthers);
+                    Subject = PrefixSubject(sourceMessage.Subject, "Re:");
+                    BodyText = quoteHeader + quotedBody;
+                    break;
+
+                case ComposeMode.Forward:
+                    WindowTitle = $"Forward: {sourceMessage.Subject}";
+                    Subject = PrefixSubject(sourceMessage.Subject, "Fwd:");
+                    BodyText = $"\n\n---------- Forwarded message ----------\nFrom: {sourceMessage.SenderName} <{sourceMessage.SenderEmail}>\nDate: {sourceMessage.ReceivedAt.ToLocalTime():f}\nSubject: {sourceMessage.Subject}\n\n{sourceMessage.PlainTextBody}";
+                    break;
+            }
         }
-
-        SelectedAccount = sourceMessage is not null
-            ? Accounts.FirstOrDefault(a => a.Id == sourceMessage.AccountId) ?? Accounts.FirstOrDefault()
-            : Accounts.FirstOrDefault();
-
-        var signature = await _mailStore.GetSignatureAsync(SelectedAccount?.Id ?? "default");
-        var signatureBlock = string.IsNullOrWhiteSpace(signature)
-            ? string.Empty
-            : $"\n\n--\n{signature.Trim()}";
-
-        if (sourceMessage is null || mode == ComposeMode.New)
+        finally
         {
-            WindowTitle = "New Message";
-            BodyText = signatureBlock;
+            _isInitializing = false;
+        }
+    }
+
+    public async Task InitializeFromDraftAsync(MailDraftEntity draft)
+    {
+        await InitializeAsync(ComposeMode.New);
+        _isInitializing = true;
+        try
+        {
+            _draftId = draft.Id;
+            ToText = draft.ToText;
+            CcText = draft.CcText;
+            Subject = draft.Subject;
+            BodyText = draft.BodyText;
+            WindowTitle = string.IsNullOrWhiteSpace(draft.Subject) ? "Draft Message" : $"Draft: {draft.Subject}";
+            if (!string.IsNullOrWhiteSpace(draft.AccountId))
+            {
+                SelectedAccount = Accounts.FirstOrDefault(a => a.Id == draft.AccountId) ?? SelectedAccount;
+            }
+        }
+        finally
+        {
+            _isInitializing = false;
+        }
+    }
+
+    private void ScheduleDraftAutoSave()
+    {
+        if (_isInitializing)
+        {
             return;
         }
 
-        _inReplyToMessageId = mode is ComposeMode.Reply or ComposeMode.ReplyAll
-            ? sourceMessage.MessageIdHeader
-            : null;
-
-        var quoteHeader = $"{signatureBlock}\n\n---\nOn {sourceMessage.ReceivedAt.ToLocalTime():f}, {sourceMessage.SenderName} <{sourceMessage.SenderEmail}> wrote:\n";
-        var quotedBody = string.Join(
-            "\n",
-            (sourceMessage.PlainTextBody ?? string.Empty)
-                .Replace("\r\n", "\n")
-                .Split('\n')
-                .Select(l => $"> {l}"));
-
-        switch (mode)
+        if (string.IsNullOrWhiteSpace(ToText) && string.IsNullOrWhiteSpace(Subject) && string.IsNullOrWhiteSpace(BodyText))
         {
-            case ComposeMode.Reply:
-                WindowTitle = $"Reply: {sourceMessage.Subject}";
-                ToText = sourceMessage.SenderEmail;
-                Subject = PrefixSubject(sourceMessage.Subject, "Re:");
-                BodyText = quoteHeader + quotedBody;
-                break;
-
-            case ComposeMode.ReplyAll:
-                WindowTitle = $"Reply All: {sourceMessage.Subject}";
-                ToText = sourceMessage.SenderEmail;
-                var selfEmail = SelectedAccount?.EmailAddress;
-                var ccOthers = sourceMessage.Recipients
-                    .Where(r => !string.Equals(r, sourceMessage.SenderEmail, StringComparison.OrdinalIgnoreCase) &&
-                                !string.Equals(r, selfEmail, StringComparison.OrdinalIgnoreCase))
-                    .Distinct(StringComparer.OrdinalIgnoreCase);
-                CcText = string.Join(", ", ccOthers);
-                Subject = PrefixSubject(sourceMessage.Subject, "Re:");
-                BodyText = quoteHeader + quotedBody;
-                break;
-
-            case ComposeMode.Forward:
-                WindowTitle = $"Forward: {sourceMessage.Subject}";
-                Subject = PrefixSubject(sourceMessage.Subject, "Fwd:");
-                BodyText = $"\n\n---------- Forwarded message ----------\nFrom: {sourceMessage.SenderName} <{sourceMessage.SenderEmail}>\nDate: {sourceMessage.ReceivedAt.ToLocalTime():f}\nSubject: {sourceMessage.Subject}\n\n{sourceMessage.PlainTextBody}";
-                break;
+            return;
         }
+
+        _autoSaveCts?.Cancel();
+        _autoSaveCts = new CancellationTokenSource();
+        var token = _autoSaveCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(750, token);
+                await _mailStore.UpsertDraftAsync(new MailDraftEntity
+                {
+                    Id = _draftId,
+                    AccountId = SelectedAccount?.Id ?? string.Empty,
+                    ToText = ToText,
+                    CcText = CcText,
+                    Subject = Subject,
+                    BodyText = BodyText
+                }, token);
+                SetStatus("Draft auto-saved locally.", isError: false);
+            }
+            catch (OperationCanceledException) { }
+            catch { }
+        }, token);
+    }
+
+    partial void OnCcTextChanged(string value) => ScheduleDraftAutoSave();
+    partial void OnSubjectChanged(string value) => ScheduleDraftAutoSave();
+    partial void OnBodyTextChanged(string value) => ScheduleDraftAutoSave();
+
+    [RelayCommand]
+    private async Task DiscardDraftAsync()
+    {
+        _autoSaveCts?.Cancel();
+        await _mailStore.DeleteDraftAsync(_draftId);
     }
 
     partial void OnToTextChanged(string value)
     {
+        ScheduleDraftAutoSave();
         RecipientSuggestions.Clear();
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -255,6 +338,8 @@ public sealed partial class ComposeViewModel : ObservableObject
                 AttachmentFilePaths: Attachments.Select(a => a.FilePath).ToList());
 
             await _syncService.SendEmailAsync(request);
+            _autoSaveCts?.Cancel();
+            await _mailStore.DeleteDraftAsync(_draftId);
             SetStatus("Message sent!", isError: false);
             SendSucceeded?.Invoke(this, EventArgs.Empty);
         }

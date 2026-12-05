@@ -10,6 +10,7 @@ using LightMail.Core.Calendar;
 using LightMail.Core.Contracts;
 using LightMail.Core.Models;
 using LightMail.Core.Theming;
+using LightMail.Core.Threading;
 using Microsoft.Win32;
 
 namespace LightMail.App.ViewModels;
@@ -27,10 +28,13 @@ public sealed partial class MailWorkspaceViewModel :
     private readonly ISampleMailService _sampleMailService;
     private readonly IComposeWindowService _composeWindowService;
     private List<MailMessageItem> _sampleMessages;
+    private Dictionary<string, ConversationThread> _threadLookup = [];
+    private List<MailMessageItem> _bulkSelection = [];
     private bool _usingRealStore;
 
     public ObservableCollection<MailFolder> Folders { get; } = [];
     public ObservableCollection<MailMessageItem> FilteredMessages { get; } = [];
+    public ObservableCollection<MailMessageItem> SelectedThreadMessages { get; } = [];
 
     [ObservableProperty] private MailFolder? _selectedFolder;
     [ObservableProperty] private MailMessageItem? _selectedMessage;
@@ -39,8 +43,13 @@ public sealed partial class MailWorkspaceViewModel :
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private bool _remoteImagesAllowedForSelected;
     [ObservableProperty] private bool _preferPlainTextMode;
+    [ObservableProperty] private bool _enableConversationThreading = true;
+    [ObservableProperty] private int _bulkSelectionCount;
+    [ObservableProperty] private bool _hasBulkSelection;
     [ObservableProperty] private bool _isSyncing;
     [ObservableProperty] private bool _isPreviewMode = true;
+
+    public bool HasMultipleThreadMessages => SelectedThreadMessages.Count > 1;
 
     public bool SelectedMessageHasCalendarInvite =>
         SelectedMessage?.AttachmentNames.Any(n => n.EndsWith(".ics", StringComparison.OrdinalIgnoreCase)) == true;
@@ -123,6 +132,7 @@ public sealed partial class MailWorkspaceViewModel :
         Folders.Add(new MailFolder("virtual:unified", null, "Unified Inbox", FolderKind.UnifiedInbox, totalInboxUnread));
         Folders.Add(new MailFolder("virtual:unread", null, "Unread", FolderKind.Unread, totalUnread));
         Folders.Add(new MailFolder("virtual:flagged", null, "Flagged", FolderKind.Flagged, 0));
+        Folders.Add(new MailFolder("virtual:snoozed", null, "Snoozed", FolderKind.Snoozed, 0));
 
         var accountLookup = accounts.ToDictionary(a => a.Id, a => a.DisplayName);
         foreach (var folder in dbFolders)
@@ -141,6 +151,8 @@ public sealed partial class MailWorkspaceViewModel :
 
     partial void OnSearchQueryChanged(string value) => _ = RefreshFilteredMessagesAsync();
 
+    partial void OnEnableConversationThreadingChanged(bool value) => _ = RefreshFilteredMessagesAsync();
+
     partial void OnSelectedMessageChanged(MailMessageItem? value)
     {
         QuickReplyText = string.Empty;
@@ -148,10 +160,27 @@ public sealed partial class MailWorkspaceViewModel :
         RemoteImagesAllowedForSelected = false;
         OnPropertyChanged(nameof(SelectedMessageHasCalendarInvite));
 
+        SelectedThreadMessages.Clear();
+        if (value is not null && EnableConversationThreading && _threadLookup.TryGetValue(value.Id, out var thread))
+        {
+            foreach (var tm in thread.Messages)
+            {
+                SelectedThreadMessages.Add(tm);
+            }
+        }
+        OnPropertyChanged(nameof(HasMultipleThreadMessages));
+
         if (value is not null && value.HasRemoteImages)
         {
             _ = CheckTrustedSenderAsync(value.SenderEmail);
         }
+    }
+
+    public void UpdateBulkSelection(IReadOnlyList<MailMessageItem> selectedItems)
+    {
+        _bulkSelection = selectedItems.ToList();
+        BulkSelectionCount = _bulkSelection.Count;
+        HasBulkSelection = _bulkSelection.Count > 1;
     }
 
     private async Task CheckTrustedSenderAsync(string senderEmail)
@@ -169,7 +198,7 @@ public sealed partial class MailWorkspaceViewModel :
 
         if (_usingRealStore)
         {
-            var isVirtual = SelectedFolder?.Kind is FolderKind.UnifiedInbox or FolderKind.Unread or FolderKind.Flagged;
+            var isVirtual = SelectedFolder?.Kind is FolderKind.UnifiedInbox or FolderKind.Unread or FolderKind.Flagged or FolderKind.Snoozed;
             results = await _mailStore.QueryMessagesAsync(
                 folderId: isVirtual ? null : SelectedFolder?.Id,
                 virtualKind: isVirtual ? SelectedFolder?.Kind : null,
@@ -180,8 +209,28 @@ public sealed partial class MailWorkspaceViewModel :
             results = QuerySampleMessages();
         }
 
+        _threadLookup.Clear();
+        IReadOnlyList<MailMessageItem> displayItems;
+        if (EnableConversationThreading)
+        {
+            var threads = ConversationThreader.GroupIntoThreads(results);
+            var list = new List<MailMessageItem>(threads.Count);
+            foreach (var thread in threads)
+            {
+                var summary = thread.ToSummaryItem();
+                _threadLookup[summary.Id] = thread;
+                list.Add(summary);
+            }
+
+            displayItems = list;
+        }
+        else
+        {
+            displayItems = results;
+        }
+
         FilteredMessages.Clear();
-        foreach (var item in results)
+        foreach (var item in displayItems)
         {
             FilteredMessages.Add(item);
         }
@@ -192,12 +241,14 @@ public sealed partial class MailWorkspaceViewModel :
 
     private List<MailMessageItem> QuerySampleMessages()
     {
+        var now = DateTimeOffset.UtcNow;
         IEnumerable<MailMessageItem> query = _sampleMessages;
         if (SelectedFolder is not null)
         {
             query = SelectedFolder.Kind switch
             {
-                FolderKind.UnifiedInbox => query.Where(m => m.FolderId.EndsWith("-inbox", StringComparison.OrdinalIgnoreCase)),
+                FolderKind.UnifiedInbox => query.Where(m => m.FolderId.EndsWith("-inbox", StringComparison.OrdinalIgnoreCase) && (m.SnoozedUntilUtc is null || m.SnoozedUntilUtc <= now)),
+                FolderKind.Snoozed => query.Where(m => m.SnoozedUntilUtc is not null && m.SnoozedUntilUtc > now),
                 FolderKind.Unread => query.Where(m => m.IsUnread),
                 FolderKind.Flagged => query.Where(m => m.IsFlagged),
                 _ => query.Where(m => string.Equals(m.FolderId, SelectedFolder.Id, StringComparison.OrdinalIgnoreCase))
@@ -346,6 +397,87 @@ public sealed partial class MailWorkspaceViewModel :
         }
 
         StatusMessage = $"Deleted \"{target.Subject}\".";
+    }
+
+    [RelayCommand]
+    private async Task SnoozeMessageAsync(MailMessageItem? item)
+    {
+        var target = item ?? SelectedMessage;
+        if (target is null) return;
+
+        var tomorrowMorning = new DateTimeOffset(DateTime.Today.AddDays(1).AddHours(9)).ToUniversalTime();
+        if (_usingRealStore)
+        {
+            await _mailStore.SnoozeMessageAsync(target.Id, tomorrowMorning);
+            await ReloadFromStoreOrSampleAsync();
+        }
+        else
+        {
+            ReplaceSampleMessage(target, target with { SnoozedUntilUtc = tomorrowMorning });
+        }
+
+        StatusMessage = $"Snoozed \"{target.Subject}\" until tomorrow at 09:00.";
+    }
+
+    [RelayCommand]
+    private async Task BulkMarkReadAsync()
+    {
+        if (_bulkSelection.Count == 0) return;
+        foreach (var msg in _bulkSelection.ToList())
+        {
+            if (_usingRealStore)
+            {
+                await _syncService.SetMessageFlagsAsync(msg, isUnread: false, msg.IsFlagged);
+            }
+            else
+            {
+                ReplaceSampleMessage(msg, msg with { IsUnread = false });
+            }
+        }
+
+        if (_usingRealStore) await ReloadFromStoreOrSampleAsync();
+        StatusMessage = $"Marked {_bulkSelection.Count} messages as read.";
+    }
+
+    [RelayCommand]
+    private async Task BulkArchiveAsync()
+    {
+        if (_bulkSelection.Count == 0) return;
+        var count = _bulkSelection.Count;
+        foreach (var msg in _bulkSelection.ToList())
+        {
+            await ArchiveMessageAsync(msg);
+        }
+
+        StatusMessage = $"Archived {count} messages.";
+    }
+
+    [RelayCommand]
+    private async Task BulkDeleteAsync()
+    {
+        if (_bulkSelection.Count == 0) return;
+        var count = _bulkSelection.Count;
+        foreach (var msg in _bulkSelection.ToList())
+        {
+            await DeleteMessageAsync(msg);
+        }
+
+        StatusMessage = $"Deleted {count} messages.";
+    }
+
+    [RelayCommand]
+    private void SelectThreadMessage(MailMessageItem? message)
+    {
+        if (message is not null)
+        {
+            SelectedMessage = message;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleConversationThreading()
+    {
+        EnableConversationThreading = !EnableConversationThreading;
     }
 
     [RelayCommand]
